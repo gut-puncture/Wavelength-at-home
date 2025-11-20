@@ -1,50 +1,122 @@
-# Wavelength Scratch Rebuild – Engineering Plan
+# Wavelength Scratch Rebuild – Exhaustive Engineering Plan
+Single lobby, LAN-only Wavelength per `requirements-to-flesh-out.md` with prompts from `gameplay-prompts-list.md` and UI tone from `frontend-instructions.md`.
 
-## Stack & Layout
-- **Server**: TypeScript, Node, Express (or bare HTTP), Socket.IO, Vitest for unit tests.
-- **Client**: Vite + React + TypeScript, Tailwind (reuse patterns from prior UI), Socket.IO client, Vitest + Testing Library for component tests.
-- **Repository layout (to create)**:
-  - `server/` (src/, tsconfig, package.json, vitest config)
-  - `client/` (src/, vite.config, package.json, tailwind config, vitest setup)
-  - Shared docs: `requirements-to-flesh-out.md`, `gameplay-prompts-list.md`, `frontend-instructions.md`, `SPECIFICATION.md`, `ENGINEERING_PLAN.md`
+## 1) System Architecture
+- **Server**: Node + TypeScript, Express (for health/static if needed), Socket.IO, Vitest for unit tests. In-memory state only; restart = purge.
+- **Client**: Vite + React + TypeScript, TailwindCSS (theme per frontend instructions), Socket.IO client, Vitest + Testing Library.
+- **Real-time model**: Server authoritative; clients render state snapshots. Socket events for all mutations; server broadcasts full `GameState` after every change and on connect.
+- **Folders**:
+  - `/server/src`: `game/` (Game class, state machine), `deck/` (loader & shuffle), `types/`, `socket/` (event wiring), `index.ts` (bootstrap).
+  - `/client/src`: `types/` (mirrors server contracts), `state/` (socket store), `views/` (Lobby, Player, Board), `components/` (Spectrum, Buttons, Cards), `theme/`.
+  - Root docs: `SPECIFICATION.md`, `requirements-to-flesh-out.md`, `gameplay-prompts-list.md`, `frontend-instructions.md`, `ENGINEERING_PLAN.md`.
 
-## Milestones (do sequentially, commit per milestone)
-1) **Bootstrap server project**
-   - Init package.json, tsconfig, basic Express + Socket.IO server.
-   - Add types for Player, Team, Round, Game.
-   - Tests: none yet, just build passes.
-2) **Deck loader + helpers**
-   - Implement loader to parse `gameplay-prompts-list.md`, produce array of {leftLabel, rightLabel}.
-   - Add shuffle utility (Fisher–Yates) and card draw with flip.
-   - Tests: deck parsing, shuffle length/purity, flip probability sanity.
-3) **Game state machine**
-   - Implement in-memory Game class per SPEC: phases, guards, random target, suggestion map, median, scoring bands (5/10/15), reset behavior.
-   - Tests: scoring bands, median, phase guards rejecting invalid actions, psychic disconnect resets round to ROUND_START, deck reshuffle after exhaustion.
-4) **Socket event layer**
-   - Wire events: `join`, `rename_team`, `start_game`, `become_psychic`, `start_guess_phase`, `submit_suggestion`, `lock_guess`, `next_round`, `reset_game`, `disconnect`.
-   - Broadcast full state on connect and after every mutation.
-   - Tests: lightweight integration via Game methods (Socket layer thin; manual sanity once client exists).
-5) **Bootstrap client project**
-   - Init Vite React TS, Tailwind per `frontend-instructions.md`.
-   - Create layout shell and theme tokens; add Socket.IO client and state hydration on connect.
-   - Tests: build passes; basic render smoke test.
-6) **Lobby view**
-   - Name entry, team select, live rosters, start button gated to both teams populated; rename teams (anyone).
-   - Tests: component logic for enabling start; snapshot/render.
-7) **Player/Main Board views**
-   - Spectrum component (reuse curved dial), bands matching scoring widths; touch + mouse drag.
-   - Phase-driven rendering: ROUND_START (become psychic) → CLUE (psychic only) → GUESS (suggest/lock) → REVEAL → GAME_OVER.
-   - Tests: spectrum pointer math unit test; render phase snapshots.
-8) **Manual multiplayer smoke**
-   - Run server+client, open 3 tabs: A psychic, A guesser, B spectator. Full flow verify.
-9) **Polish & resiliency**
-   - Handle reconnect (name+team remap), disable invalid buttons by phase/team, simple toast/errors, optional guess timer.
-   - Tests: reconnect path unit, button enabled states.
+## 2) Data Contracts (shared shape)
+- **TeamId**: 'A' | 'B'
+- **Player**: `{ id, name, team: TeamId, isPsychic: boolean, lastSeen: number }`
+- **Team**: `{ id: TeamId, name: string, score: number, players: Player[] }`
+- **SpectrumCard**: `{ leftLabel: string, rightLabel: string, flipped: boolean }`
+- **Round**: `{ index: number, activeTeam: TeamId, psychicId: string | null, card: SpectrumCard | null, target: number | null, suggestions: Record<string, number>, finalGuess: number | null, state: 'ROUND_START'|'CLUE'|'GUESS'|'REVEAL', revealed: boolean, startedAt: number, revealedAt: number | null }`
+- **GameState**: `{ phase: 'LOBBY'|'ROUND'|'GAME_OVER', teams: {A: Team, B: Team}, winningScore: number, round: Round, deckCursor: number, deckOrder: number[], lobbyId: string }`
+- **Score bands**: diff ≤5 => 4 pts; ≤10 => 3 pts; ≤15 => 2 pts; else 0. Bands visual widths must reflect these.
 
-## Testing Notes
-- Use Vitest for server Helpers (median, scoring, deck) and components.
-- Manual multi-tab test is mandatory before tagging done.
+## 3) Deck Management
+- Loader reads `gameplay-prompts-list.md`, parses lines `N. left – right`.
+- Shuffle order with Fisher–Yates; keep `deckOrder` array of indices; `deckCursor` advances each round; reshuffle when exhausted.
+- Per round, flip labels with 50% probability; store `flipped` for UI.
+- Tests: parser correctness, shuffle preserves set, reshuffle after exhaustion.
 
-## Delivery Notes
-- Keep commits small per milestone.
-- No reliance on persistent storage; memory only.
+## 4) State Machine (server authoritative)
+- **LOBBY**:
+  - Join: add/update player with name+team; ensure `isPsychic=false`.
+  - Rename teams (anyone).
+  - Start game: requires ≥1 player on each team; sets scores=0, winningScore default 10, round index=1, activeTeam=A; phase→ROUND.
+- **ROUND_START**:
+  - State on Round: activeTeam set, card/target null, suggestions empty, finalGuess null, state='ROUND_START'.
+  - Action: any active-team player can `become_psychic`.
+- **CLUE**:
+  - Server draws card+target (0–100), assigns psychicId, sets state='CLUE'.
+  - Psychic-only control: `start_guess_phase`.
+- **GUESS**:
+  - state='GUESS'. Active-team members can `submit_suggestion(value 0–100)`; latest per player overwrites.
+  - Any active-team member can `lock_guess` (or optional timer). On lock, server computes median(suggestions) or 50 if none, sets finalGuess, state='REVEAL', revealed=true, scores via bands, updates team score.
+- **REVEAL**:
+  - Waiting for `next_round`.
+  - If active team score >= winningScore ⇒ phase='GAME_OVER'.
+  - Else round index++, activeTeam toggles, reset round to ROUND_START.
+- **GAME_OVER**:
+  - Show winner; allow `reset_game` (keeps players/team names, resets scores, reshuffles deck, phase→LOBBY, round reset to activeTeam=A).
+- **Disconnect handling**:
+  - Remove player from roster; if psychic disconnects during CLUE/GUESS, round resets to ROUND_START with same activeTeam.
+  - Reconnect: if name+team matches an existing player (case-insensitive match on name trimmed) replace id; else add new player.
+- Tests: phase guard rejections, scoring, median, psychic disconnect logic, lock guess only in GUESS, next_round only in REVEAL.
+
+## 5) Socket API (client→server)
+- `join_game {name, teamId}` (LOBBY only)
+- `rename_team {teamId, name}` (any phase)
+- `start_game` (LOBBY only; server validates both teams populated)
+- `become_psychic` (ROUND_START, active team)
+- `start_guess_phase` (CLUE, psychic only)
+- `submit_suggestion {guess}` (GUESS, active team)
+- `lock_guess` (GUESS, active team)
+- `next_round` (REVEAL only)
+- `reset_game` (GAME_OVER or admin)
+- Server emits: `state_update GameState` on connect and after any mutation; optionally `error {message}` for invalid actions (client shows toast).
+
+## 6) Client Application Structure
+- **State hookup**: Socket provider that stores latest `GameState`, connection status, and derived flags (am I on a team? am I psychic?).
+- **Views**:
+  - `LobbyView`: name entry, team selection, roster display, team rename inputs, start button disabled until both teams have ≥1 player; warning if game not in lobby.
+  - `PlayerView`: phase-driven panels:
+    - ROUND_START: active team sees “Become Psychic” CTA.
+    - CLUE (psychic): shows card+target, “Start Guessing” button; (others) waiting copy.
+    - GUESS (psychic): shows target; “Lock Final Guess (median)”; suggestion count.
+    - GUESS (active non-psychic): interactive spectrum slider (mouse+touch), “Submit Suggestion”, “Lock Final Guess”, shows last submitted value and suggestion count.
+    - GUESS (inactive team): spectate spectrum, no controls.
+    - REVEAL: spectrum with guess+target+bands; “Next Round”.
+    - GAME_OVER: winner banner, “Start New Game” (reset).
+  - `MainBoardView`: scoreboard (team names/scores), active team badge, psychic name, spectrum in CLUE/GUESS (guess only), reveal animation in REVEAL, winner state in GAME_OVER.
+- **Components**:
+  - `Spectrum`: curved dial, bands width matching scoring; props `{card, target, guess, revealed, interactive, onGuessChange}`; supports mouse/touch.
+  - UI primitives: Button, Card, Layout, TeamBadge per frontend instructions.
+- **Routing rule**: If phase=LOBBY → show Lobby. Else if user on a team → PlayerView. Else → Board by default with optional toggle.
+- **Error handling**: Show toasts on `error` events or invalid-state actions.
+
+## 7) Build & Tooling Setup
+- **Server**: `npm init -y`, deps `express`, `socket.io`, `ts-node`, `typescript`, `dotenv` (if needed), devDeps `ts-node-dev` or `nodemon`, `vitest`, `@types/*`.
+- **Client**: `npm create vite@latest` (React+TS), add `tailwindcss`, `postcss`, `autoprefixer`, `socket.io-client`, `clsx`, `tailwind-merge`; configure theme per `frontend-instructions.md`.
+- **Scripts**:
+  - Server: `dev` (ts-node-dev), `test` (vitest), `build` (tsc).
+  - Client: `dev`, `build`, `test` (vitest), `lint` (optional).
+
+## 8) Implementation Steps (commit after each)
+1) **Init server scaffold**: tsconfig, index.ts, health route, Socket.IO skeleton; GameState types stub; build/test run.
+2) **Deck loader + shuffle**: implement parser and shuffle; vitest for loader/shuffle.
+3) **Game class**: full state machine, scoring, median, deck draw, guards, disconnect handling; vitest for logic and guards.
+4) **Socket wiring**: map events to Game methods, emit state/error; manual smoke with curl/socket-client; adjust tests/mocks if needed.
+5) **Init client scaffold**: Vite React TS, Tailwind theme; ensure `gameplay-prompts-list.md` accessible? (No: prompt data on server only).
+6) **State provider**: Socket hookup, state storage, derive flags; render gate.
+7) **LobbyView**: UI + logic gating; unit tests for button enablement.
+8) **Spectrum component**: dial geometry, bands; unit test converting values to angles; touch/mouse support.
+9) **Player/MainBoard views**: phase-driven rendering; controls emit socket events; snapshot tests for phase permutations.
+10) **Manual multi-tab QA**: join two teams, pick psychic, clue→guess (multiple suggestions), lock, reveal, next round, game over, reset; psychic disconnect case.
+11) **Polish**: error toasts, reconnect by name+team, optional guess timer toggle, copy/labels per frontend style.
+
+## 9) Test Plan
+- **Server unit (Vitest)**:
+  - scoring bands vs diff
+  - median calc odd/even/missing
+  - deck parser/shuffle length
+  - guards reject invalid phase/team actions
+  - psychic disconnect triggers ROUND_START reset
+  - deck reshuffle after exhaustion
+- **Client unit**:
+  - Spectrum angle math/clamping; renders bands when revealed
+  - Lobby start button enabled only when both teams populated and phase=LOBBY
+  - Phase rendering snapshot for PlayerView/MainBoardView
+- **Manual integration**:
+  - Multi-tab flow covers all phases
+  - Reconnect flow using same name+team
+  - Game over -> reset -> new game start
+
+## 10) Non-Goals
+- No persistence, no scaling/multi-lobby, no auth, no external DB. Everything in-memory on the host laptop.
