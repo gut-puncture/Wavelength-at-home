@@ -1,17 +1,5 @@
-# Dependencies
 node_modules
-client/node_modules
-server/node_modules
-
-# Build outputs
 dist
-client/dist
-server/dist
-build
-
-# Environment and tooling
 .env
-.env.*
 .DS_Store
-.vscode/*
-!.vscode/extensions.json
+npm-debug.log*
