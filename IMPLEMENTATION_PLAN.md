@@ -49,6 +49,7 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 - [ ] Derived selectors: `isInTeam`, `myTeamId`, `isPsychic`, `roundState`, `phase`, `activeTeam`.
 - [ ] Emit helpers for all socket events; subscribe to `state_update` and `error` (pipe to toast).
 - [ ] Provide context/hook for views to access state and emitters.
+- [ ] Persist name + team in `localStorage` so a user hitting back/reload can quickly rejoin/rebind (pre-fill form, auto-emit join if phase != LOBBY).
 
 ## Client: Components (UI matches prior design)
 - [ ] `Button`, `Card`, `Layout`, `TeamBadge` (reuse prior styling from old UI).
@@ -63,8 +64,8 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 - [ ] `LobbyView`:
   - [ ] Inputs: name, team select; team rename fields (apply immediately).
   - [ ] Roster display per team; highlight self.
-  - [ ] Start button enabled only when phase=LOBBY and both teams ≥1; disabled reason shown otherwise.
-  - [ ] If phase≠LOBBY (late joiner), show “Game already in progress” and toggle to Board/Join.
+  - [ ] Start button enabled only when phase=LOBBY and both teams ≥1; disabled reason shown otherwise (explicit rule: one player minimum per team).
+  - [ ] If phase≠LOBBY (late joiner), allow joining a team mid-game and route to PlayerView; also offer “View Board” toggle.
 - [ ] `PlayerView` (driven by gameState + player role):
   - [ ] ROUND_START: active team sees “Become Psychic”; others see waiting message.
   - [ ] CLUE: psychic sees card labels + target value + “Start Guessing”; others see waiting copy.
@@ -80,6 +81,7 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
   - [ ] CLUE/GUESS: Spectrum with guess needle (finalGuess if exists, else null), labels; target hidden.
   - [ ] REVEAL: target reveal animation (slide/fade), bands glow; points earned text.
   - [ ] GAME_OVER: winner banner, reset CTA.
+  - [ ] Show host instructions / join URL (and QR if time) for guests on same Wi-Fi; ensure visible in lobby/board.
 - [ ] Responsive layout per frontend instructions (mobile/desktop).
 
 ## Client: Tests
@@ -95,6 +97,7 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 - [ ] Psychic disconnect during CLUE/GUESS resets round to ROUND_START same team.
 - [ ] Deck wrap-around after exhausting prompts (play many rounds).
 - [ ] Reconnect: close tab, reopen with same name+team, ID should update and state should reflect current phase.
+- [ ] Late join mid-game: new player chooses team during GUESS/REVEAL/ROUND_START, sees correct view for their team, can participate if active team in GUESS.
 
 ## Polish / Optional
 - [ ] Error toasts for server `error` events.
