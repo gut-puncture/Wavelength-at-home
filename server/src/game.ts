@@ -1,56 +1,70 @@
-import { GameState, Player, Team, TeamId, Round, SpectrumCard } from './types';
+import fs from 'fs';
+import path from 'path';
+import { GameState, Player, TeamId, SpectrumCard } from './types';
 
-const SPECTRUM_CARDS: SpectrumCard[] = [
-    { leftLabel: 'Unsexy emoji', rightLabel: 'Very sexy or flirty emoji' },
-    { leftLabel: 'Total introvert', rightLabel: 'Total extrovert' },
-    { leftLabel: 'Very healthy meal', rightLabel: 'Very junk food meal' },
-    { leftLabel: 'Only old classic songs', rightLabel: 'Only newest trending songs' },
-    { leftLabel: 'Very serious, slow movie', rightLabel: 'Full masala, over the top movie' },
-    { leftLabel: 'Very safe feeling activity', rightLabel: 'Very risky feeling activity' },
-    { leftLabel: 'Very easy exam', rightLabel: 'Very difficult exam' },
-    { leftLabel: 'Very traditional Indian dish', rightLabel: 'Very international or foreign dish' },
-    { leftLabel: 'Non spicy snack', rightLabel: 'Very spicy snack' },
-    { leftLabel: 'Very serious person', rightLabel: 'Total time pass joker' },
-    { leftLabel: 'Private personal diary', rightLabel: 'Front-page national newspaper headline' },
-    { leftLabel: 'Simple birthday phone call', rightLabel: 'Full surprise party with decorations and gifts' },
-    { leftLabel: 'Basic dal-chawal meal', rightLabel: 'Full thali with starters, mains and sweets and drinks' },
-    { leftLabel: 'Free local garden visit', rightLabel: 'Overseas holiday resort stay' },
-    { leftLabel: 'Very stable job', rightLabel: 'Very risky job' },
-    { leftLabel: 'Very frugal person', rightLabel: 'Very spendthrift person' },
-    { leftLabel: 'Very formal conversation', rightLabel: 'Very informal conversation' },
-    { leftLabel: 'Very confident person', rightLabel: 'Very under confident person' },
-    { leftLabel: 'Auto-rickshaw ride comfort', rightLabel: 'Business class flight comfort' },
-    { leftLabel: 'Empty cinema hall', rightLabel: 'Housefull Friday night show' },
-    { leftLabel: 'Simple two-ingredient dish', rightLabel: 'Very complex dish with many components' },
-    { leftLabel: 'Tiny roadside stall', rightLabel: 'Huge supermarket store' },
-    { leftLabel: 'Village bus stand', rightLabel: 'International airport terminal' },
-    { leftLabel: 'One-room house', rightLabel: 'Big bungalow with many rooms' },
-    { leftLabel: 'Very slow classical song', rightLabel: 'Very fast dance track' },
-    { leftLabel: 'One person doing yoga alone in park', rightLabel: 'Thousands of people running in a city marathon' },
-    { leftLabel: 'Quiet home study room', rightLabel: 'Stadium during cricket match' },
-    { leftLabel: 'Plain cotton kurta', rightLabel: 'Heavy bridal lehenga or sherwani' },
-    { leftLabel: 'Plain white wall', rightLabel: 'Wall covered with photos, art and shelves' },
-    { leftLabel: 'One saree in cupboard', rightLabel: 'Walk-in wardrobe full of clothes and shoes' },
-    { leftLabel: 'One rupee toffee', rightLabel: 'Brand new car' },
-    { leftLabel: 'Old basic feature phone', rightLabel: 'Latest flagship smartphone' },
-    { leftLabel: 'One plant in balcony', rightLabel: 'Balcony packed with plants like a mini jungle' },
-    { leftLabel: 'Boiled potato', rightLabel: 'Deep fried pakoda' },
-    { leftLabel: 'Purely liquid food', rightLabel: 'Completely solid dry snack' },
-    { leftLabel: 'Ice-cold drink from fridge', rightLabel: 'Boiling hot cup of tea' },
-    { leftLabel: 'Plastic stool', rightLabel: 'Recliner sofa' },
-    { leftLabel: 'Very dim night bulb', rightLabel: 'Very bright stadium floodlight' },
-    { leftLabel: 'Cycle rickshaw speed', rightLabel: 'Express train speed' },
-    { leftLabel: 'Clean-shaven face', rightLabel: 'Very long full beard' },
-    { leftLabel: 'Simple ballpoint pen', rightLabel: 'Collection of fancy fountain pens' },
-    { leftLabel: 'Small photo file on phone', rightLabel: 'Full high-resolution movie file on laptop' },
-];
+const GAMEPLAY_FILE = path.resolve(__dirname, '..', '..', 'gameplay-prompts-list.md');
+
+const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+};
+
+const parseDeckFromFile = (): SpectrumCard[] => {
+    try {
+        const raw = fs.readFileSync(GAMEPLAY_FILE, 'utf-8');
+        const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const cards: SpectrumCard[] = [];
+
+        for (const line of lines) {
+            const match = line.match(/^\d+\.\s*(.+?)\s*[-–—]\s*(.+)$/);
+            if (match && match[1] && match[2]) {
+                cards.push({ leftLabel: match[1].trim(), rightLabel: match[2].trim() });
+            }
+        }
+
+        if (cards.length === 0) {
+            console.warn('No spectrum cards parsed from gameplay-prompts-list.md. Check file format.');
+        }
+
+        return cards;
+    } catch (err) {
+        console.error('Failed to load gameplay prompts list:', err);
+        return [];
+    }
+};
+
+const pickShuffledDeck = (base: SpectrumCard[]): SpectrumCard[] => {
+    if (base.length === 0) return [];
+    return shuffle(base);
+};
 
 export class Game {
     state: GameState;
-    private currentCardIndex = 0;
+    private baseDeck: SpectrumCard[];
+    private deck: SpectrumCard[];
+    private deckCursor = 0;
 
     constructor() {
+        this.baseDeck = parseDeckFromFile();
+        this.deck = pickShuffledDeck(this.baseDeck);
         this.state = this.getInitialState();
+    }
+
+    private getInitialRound(activeTeam: TeamId = 'A') {
+        return {
+            activeTeam,
+            psychicId: null,
+            spectrum: null,
+            target: null,
+            suggestions: {},
+            finalGuess: null,
+            cardIndex: null,
+            revealed: false,
+        };
     }
 
     private getInitialState(): GameState {
@@ -61,16 +75,44 @@ export class Game {
                 A: { id: 'A', name: 'Team A', score: 0, players: [] },
                 B: { id: 'B', name: 'Team B', score: 0, players: [] },
             },
-            round: {
-                activeTeam: 'A',
-                psychicId: null,
-                spectrum: null,
-                target: null,
-                guess: null,
-                revealed: false,
-            },
+            round: this.getInitialRound('A'),
             winningScore: 10,
         };
+    }
+
+    private resetDeck() {
+        this.deckCursor = 0;
+        this.deck = pickShuffledDeck(this.baseDeck);
+    }
+
+    private drawNextCard(): { card: SpectrumCard; index: number } | null {
+        if (this.deck.length === 0) return null;
+        if (this.deckCursor >= this.deck.length) {
+            this.resetDeck();
+        }
+
+        const index = this.deckCursor;
+        const card = this.deck[this.deckCursor];
+        this.deckCursor += 1;
+
+        const isFlipped = Math.random() > 0.5;
+        return {
+            card: isFlipped
+                ? { leftLabel: card.rightLabel, rightLabel: card.leftLabel }
+                : card,
+            index,
+        };
+    }
+
+    private isPlayerOnActiveTeam(playerId: string) {
+        const teamId = this.state.round.activeTeam;
+        return this.state.teams[teamId].players.some(p => p.id === playerId);
+    }
+
+    private setPsychicFlag(playerId: string) {
+        const { A, B } = this.state.teams;
+        A.players.forEach(p => (p.isPsychic = p.id === playerId));
+        B.players.forEach(p => (p.isPsychic = p.id === playerId));
     }
 
     addPlayer(id: string, name: string, teamId: TeamId) {
@@ -90,6 +132,12 @@ export class Game {
     removePlayer(id: string) {
         this.state.teams.A.players = this.state.teams.A.players.filter(p => p.id !== id);
         this.state.teams.B.players = this.state.teams.B.players.filter(p => p.id !== id);
+
+        // If the psychic leaves during clue/guess, restart the round for that team.
+        if (this.state.round.psychicId === id) {
+            this.state.round = this.getInitialRound(this.state.round.activeTeam);
+            this.state.phase = 'ROUND_START';
+        }
     }
 
     updateTeamName(teamId: TeamId, name: string) {
@@ -97,46 +145,71 @@ export class Game {
     }
 
     startGame() {
+        const hasTeamA = this.state.teams.A.players.length > 0;
+        const hasTeamB = this.state.teams.B.players.length > 0;
+        if (!hasTeamA || !hasTeamB) {
+            console.warn('Cannot start game without at least one player on each team.');
+            return;
+        }
+
+        this.resetDeck();
+
         this.state.phase = 'ROUND_START';
         this.state.teams.A.score = 0;
         this.state.teams.B.score = 0;
-        this.state.round = {
-            activeTeam: 'A', // Start with Team A
-            psychicId: null,
-            spectrum: null,
-            target: null,
-            guess: null,
-            revealed: false,
-        };
+        this.state.round = this.getInitialRound('A');
     }
 
     becomePsychic(playerId: string) {
-        // Verify player is on active team
-        const teamId = this.state.round.activeTeam;
-        const player = this.state.teams[teamId].players.find(p => p.id === playerId);
+        if (this.state.phase !== 'ROUND_START') return;
 
-        if (!player) return; // Not on active team
+        // Verify player is on active team
+        if (!this.isPlayerOnActiveTeam(playerId)) return;
+
+        const draw = this.drawNextCard();
+        if (!draw) {
+            console.warn('No cards available to draw.');
+            return;
+        }
 
         this.state.round.psychicId = playerId;
+        this.setPsychicFlag(playerId);
 
-        // Generate Round Data
-        // Use sequential card
-        const card = SPECTRUM_CARDS[this.currentCardIndex % SPECTRUM_CARDS.length];
-        this.currentCardIndex++;
-
-        // Randomly flip
-        const isFlipped = Math.random() > 0.5;
-        this.state.round.spectrum = isFlipped
-            ? { leftLabel: card.rightLabel, rightLabel: card.leftLabel }
-            : card;
-
+        this.state.round.spectrum = draw.card;
+        this.state.round.cardIndex = draw.index;
         this.state.round.target = Math.floor(Math.random() * 101); // 0-100
+        this.state.round.suggestions = {};
+        this.state.round.finalGuess = null;
 
         this.state.phase = 'CLUE_PHASE';
     }
 
-    submitGuess(guess: number) {
-        this.state.round.guess = guess;
+    startGuessPhase(playerId: string) {
+        if (this.state.phase !== 'CLUE_PHASE') return;
+        if (!this.state.round.psychicId) return;
+        if (this.state.round.psychicId !== playerId) return; // Only the psychic can start guessing
+
+        this.state.phase = 'GUESS_PHASE';
+        this.state.round.suggestions = {};
+        this.state.round.finalGuess = null;
+    }
+
+    submitSuggestion(playerId: string, guess: number) {
+        if (this.state.phase !== 'GUESS_PHASE') return;
+        if (!this.isPlayerOnActiveTeam(playerId)) return;
+
+        const clampedGuess = Math.min(100, Math.max(0, guess));
+        this.state.round.suggestions[playerId] = clampedGuess;
+    }
+
+    lockGuess(playerId: string) {
+        if (this.state.phase !== 'GUESS_PHASE') return;
+        if (!this.isPlayerOnActiveTeam(playerId)) return;
+
+        const suggestions = Object.values(this.state.round.suggestions || {});
+        const finalGuess = suggestions.length > 0 ? this.computeMedian(suggestions) : 50;
+
+        this.state.round.finalGuess = finalGuess;
         this.state.phase = 'REVEAL_PHASE';
         this.state.round.revealed = true;
 
@@ -144,31 +217,36 @@ export class Game {
     }
 
     private calculateScore() {
-        if (this.state.round.target === null || this.state.round.guess === null) return;
+        if (this.state.round.target === null || this.state.round.finalGuess === null) return;
 
-        const diff = Math.abs(this.state.round.target - this.state.round.guess);
+        const diff = Math.abs(this.state.round.target - this.state.round.finalGuess);
         let points = 0;
 
-        // Scoring Bands (Total Width / +/- Tolerance):
-        // Inner:  4%  (+/- 2)  -> 4 points
-        // Middle: 14% (+/- 7)  -> 3 points
-        // Outer:  24% (+/- 12) -> 2 points
-
-        // Note: guess can be float (x.5), target is int.
-        // diff calculation handles this correctly.
-
-        if (diff <= 2) {
+        // Bands: ≤5 => 4 pts, ≤10 =>3 pts, ≤15 =>2 pts, else 0
+        if (diff <= 5) {
             points = 4;
-        } else if (diff <= 7) {
+        } else if (diff <= 10) {
             points = 3;
-        } else if (diff <= 12) {
+        } else if (diff <= 15) {
             points = 2;
         }
 
         this.state.teams[this.state.round.activeTeam].score += points;
     }
 
+    private computeMedian(values: number[]) {
+        if (values.length === 0) return 50;
+        const sorted = [...values].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        if (sorted.length % 2 === 0) {
+            return (sorted[mid - 1] + sorted[mid]) / 2;
+        }
+        return sorted[mid];
+    }
+
     nextRound() {
+        if (this.state.phase !== 'REVEAL_PHASE') return;
+
         // Check win condition
         const activeTeam = this.state.teams[this.state.round.activeTeam];
         if (activeTeam.score >= this.state.winningScore) {
@@ -180,17 +258,21 @@ export class Game {
         const nextTeam = this.state.round.activeTeam === 'A' ? 'B' : 'A';
 
         this.state.phase = 'ROUND_START';
-        this.state.round = {
-            activeTeam: nextTeam,
-            psychicId: null,
-            spectrum: null,
-            target: null,
-            guess: null,
-            revealed: false,
-        };
+        this.state.round = this.getInitialRound(nextTeam);
     }
 
     resetGame() {
+        // Keep connected players and team names but reset scores/round/phase
+        const playersA = this.state.teams.A.players;
+        const playersB = this.state.teams.B.players;
+        const teamAName = this.state.teams.A.name;
+        const teamBName = this.state.teams.B.name;
+
         this.state = this.getInitialState();
+        this.state.teams.A.players = playersA.map(p => ({ ...p, isPsychic: false }));
+        this.state.teams.B.players = playersB.map(p => ({ ...p, isPsychic: false }));
+        this.state.teams.A.name = teamAName;
+        this.state.teams.B.name = teamBName;
+        this.resetDeck();
     }
 }

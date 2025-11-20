@@ -18,7 +18,7 @@ export const MainBoardView: React.FC<MainBoardViewProps> = ({ gameState }) => {
                 <div className="flex items-center gap-6">
                     <TeamBadge teamId="A" size="lg" active={gameState.round.activeTeam === 'A'} />
                     <div className="flex flex-col">
-                        <span className="text-sm font-bold uppercase text-[var(--color-text-muted)] tracking-widest">Team A</span>
+                        <span className="text-sm font-bold uppercase text-[var(--color-text-muted)] tracking-widest">{gameState.teams.A.name}</span>
                         <span className="text-5xl font-display font-bold text-[var(--color-secondary)]">{gameState.teams.A.score}</span>
                     </div>
                 </div>
@@ -32,7 +32,7 @@ export const MainBoardView: React.FC<MainBoardViewProps> = ({ gameState }) => {
 
                 <div className="flex items-center gap-6 text-right">
                     <div className="flex flex-col">
-                        <span className="text-sm font-bold uppercase text-[var(--color-text-muted)] tracking-widest">Team B</span>
+                        <span className="text-sm font-bold uppercase text-[var(--color-text-muted)] tracking-widest">{gameState.teams.B.name}</span>
                         <span className="text-5xl font-display font-bold text-[var(--color-primary)]">{gameState.teams.B.score}</span>
                     </div>
                     <TeamBadge teamId="B" size="lg" active={gameState.round.activeTeam === 'B'} />
@@ -59,7 +59,7 @@ export const MainBoardView: React.FC<MainBoardViewProps> = ({ gameState }) => {
                                 <span className="text-[var(--color-text-muted)]">Psychic:</span> {psychicName}
                             </h2>
                             <p className="text-xl text-[var(--color-text-muted)] animate-pulse">
-                                {gameState.phase === 'CLUE_PHASE' ? "Giving a clue..." : "Team is guessing..."}
+                                {gameState.phase === 'CLUE_PHASE' ? "Giving a clue..." : "Team is guessing (median of suggestions)..."}
                             </p>
                         </div>
 
@@ -67,7 +67,7 @@ export const MainBoardView: React.FC<MainBoardViewProps> = ({ gameState }) => {
                             <Spectrum
                                 card={gameState.round.spectrum}
                                 target={null}
-                                guess={gameState.round.guess}
+                                guess={gameState.round.finalGuess}
                                 revealed={false}
                                 interactive={false}
                             />
@@ -84,7 +84,7 @@ export const MainBoardView: React.FC<MainBoardViewProps> = ({ gameState }) => {
                             <Spectrum
                                 card={gameState.round.spectrum}
                                 target={gameState.round.target}
-                                guess={gameState.round.guess}
+                                guess={gameState.round.finalGuess}
                                 revealed={true}
                                 interactive={false}
                             />

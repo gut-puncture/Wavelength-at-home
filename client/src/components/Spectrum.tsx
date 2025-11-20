@@ -87,6 +87,27 @@ export const Spectrum: React.FC<SpectrumProps> = ({
         isDragging.current = false;
     };
 
+    const handleTouchStart = (e: React.TouchEvent) => {
+        if (!interactive || disabled) return;
+        isDragging.current = true;
+        const touch = e.touches[0];
+        const newVal = calculateAngleFromEvent(touch.clientX, touch.clientY);
+        setLocalGuess(newVal);
+        onGuessChange?.(newVal);
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+        if (!isDragging.current || !interactive || disabled) return;
+        const touch = e.touches[0];
+        const newVal = calculateAngleFromEvent(touch.clientX, touch.clientY);
+        setLocalGuess(newVal);
+        onGuessChange?.(newVal);
+    };
+
+    const handleTouchEnd = () => {
+        isDragging.current = false;
+    };
+
     useEffect(() => {
         if (interactive) {
             window.addEventListener('mousemove', handleMouseMove);
@@ -103,8 +124,8 @@ export const Spectrum: React.FC<SpectrumProps> = ({
         if (target === null || (!revealed && interactive)) return null;
 
         const targetAngle = valueToAngle(target);
-        // Widths in degrees: Inner=4, Middle=14, Outer=24 (approx from original logic)
-        // 4% of 180 = 7.2 deg, 14% = 25.2 deg, 24% = 43.2 deg
+        // Widths in degrees for scoring bands (5/10/15):
+        // 5% of 180 = 9 deg, 10% = 18 deg, 15% = 27 deg
 
         const createArc = (widthDegrees: number, color: string, opacity: number) => {
             const startAngle = targetAngle - (widthDegrees / 2);
@@ -134,9 +155,9 @@ export const Spectrum: React.FC<SpectrumProps> = ({
 
         return (
             <g className={`transition-opacity duration-1000 ${revealed ? 'opacity-100' : 'opacity-0'}`}>
-                {createArc(43.2, "#ffaa00", 0.3)} {/* Outer */}
-                {createArc(25.2, "#ffaa00", 0.6)} {/* Middle */}
-                {createArc(7.2, "#ffffff", 1.0)}  {/* Inner */}
+                {createArc(27, "#ffaa00", 0.3)} {/* Outer */}
+                {createArc(18, "#ffaa00", 0.6)} {/* Middle */}
+                {createArc(9, "#ffffff", 1.0)}  {/* Inner */}
             </g>
         );
     };
@@ -169,6 +190,9 @@ export const Spectrum: React.FC<SpectrumProps> = ({
                     viewBox="0 0 300 160"
                     className={`w-full h-full overflow-visible ${interactive && !disabled ? 'cursor-pointer' : ''}`}
                     onMouseDown={handleMouseDown}
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
                 >
                     {/* Defs for gradients/shadows */}
                     <defs>
@@ -235,4 +259,3 @@ export const Spectrum: React.FC<SpectrumProps> = ({
         </div>
     );
 };
-

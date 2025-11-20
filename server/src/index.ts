@@ -67,8 +67,18 @@ io.on('connection', (socket) => {
         io.emit('state_update', game.state);
     });
 
-    socket.on('submit_guess', ({ guess }: { guess: number }) => {
-        game.submitGuess(guess);
+    socket.on('start_guess_phase', () => {
+        game.startGuessPhase(socket.id);
+        io.emit('state_update', game.state);
+    });
+
+    socket.on('submit_suggestion', ({ guess }: { guess: number }) => {
+        game.submitSuggestion(socket.id, guess);
+        io.emit('state_update', game.state);
+    });
+
+    socket.on('lock_guess', () => {
+        game.lockGuess(socket.id);
         io.emit('state_update', game.state);
     });
 

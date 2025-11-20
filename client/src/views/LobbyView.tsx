@@ -38,15 +38,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ gameState, onJoin, onStart
         }
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            handleJoin();
-        }
-    };
-
-    // Relaxed start condition for testing: Allow start if there is at least 1 player total
-    const totalPlayers = gameState.teams.A.players.length + gameState.teams.B.players.length;
-    const canStartGame = totalPlayers > 0;
+    const teamAPlayers = gameState.teams.A.players.length;
+    const teamBPlayers = gameState.teams.B.players.length;
+    const inLobbyPhase = gameState.phase === 'LOBBY';
+    const canStartGame = inLobbyPhase && teamAPlayers > 0 && teamBPlayers > 0;
+    const startDisabledMessage = !inLobbyPhase
+        ? 'Game already in progress.'
+        : 'Need at least one player on each team to start.';
 
     if (hasJoined) {
         return (
@@ -110,8 +108,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({ gameState, onJoin, onStart
                         `}
                     >
                         {!canStartGame ? (
-                            <p className="text-[var(--color-error)] mt-4 animate-pulse">
-                                Need at least 1 player to start!
+                            <p className="text-[var(--color-error)] mt-4 animate-pulse text-center">
+                                {startDisabledMessage}
                             </p>
                         ) : (
                             <>

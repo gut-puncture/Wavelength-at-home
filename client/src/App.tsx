@@ -58,14 +58,16 @@ function App() {
     const isInTeam = gameState.teams.A.players.some(p => p.id === playerId) ||
       gameState.teams.B.players.some(p => p.id === playerId);
 
-    // If game is running (not LOBBY) AND player is in a team, go to PLAYER view
-    if (gameState.phase !== 'LOBBY' && viewMode === 'LOBBY' && isInTeam) {
-      setViewMode('PLAYER');
+    if (gameState.phase === 'LOBBY') {
+      if (viewMode !== 'LOBBY') setViewMode('LOBBY');
+      return;
     }
 
-    // If game is LOBBY, force LOBBY view (Server Restart Case)
-    if (gameState.phase === 'LOBBY' && viewMode !== 'LOBBY') {
-      setViewMode('LOBBY');
+    // Game in progress: always route to game views
+    if (isInTeam) {
+      if (viewMode !== 'PLAYER') setViewMode('PLAYER');
+    } else {
+      if (viewMode !== 'BOARD') setViewMode('BOARD'); // spectators default to board
     }
   }, [gameState?.phase, viewMode, playerId, gameState?.teams]);
 
@@ -83,8 +85,16 @@ function App() {
     socket.emit('become_psychic');
   };
 
-  const handleSubmitGuess = (guess: number) => {
-    socket.emit('submit_guess', { guess });
+  const handleStartGuessPhase = () => {
+    socket.emit('start_guess_phase');
+  };
+
+  const handleSubmitSuggestion = (guess: number) => {
+    socket.emit('submit_suggestion', { guess });
+  };
+
+  const handleLockGuess = () => {
+    socket.emit('lock_guess');
   };
 
   const handleNextRound = () => {
@@ -137,7 +147,9 @@ function App() {
           gameState={gameState}
           playerId={playerId}
           onBecomePsychic={handleBecomePsychic}
-          onSubmitGuess={handleSubmitGuess}
+          onStartGuessPhase={handleStartGuessPhase}
+          onSubmitSuggestion={handleSubmitSuggestion}
+          onLockGuess={handleLockGuess}
           onNextRound={handleNextRound}
           onResetGame={handleResetGame}
         />

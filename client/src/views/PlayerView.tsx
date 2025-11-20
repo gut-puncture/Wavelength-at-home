@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { GameState } from '../types';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -9,7 +9,9 @@ interface PlayerViewProps {
     gameState: GameState;
     playerId: string;
     onBecomePsychic: () => void;
-    onSubmitGuess: (guess: number) => void;
+    onStartGuessPhase: () => void;
+    onSubmitSuggestion: (guess: number) => void;
+    onLockGuess: () => void;
     onNextRound: () => void;
     onResetGame: () => void;
 }
@@ -18,7 +20,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     gameState,
     playerId,
     onBecomePsychic,
-    onSubmitGuess,
+    onStartGuessPhase,
+    onSubmitSuggestion,
+    onLockGuess,
     onNextRound,
     onResetGame
 }) => {
@@ -27,7 +31,14 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     const myTeamId = gameState.teams.A.players.find(p => p.id === playerId)?.team ||
         gameState.teams.B.players.find(p => p.id === playerId)?.team;
 
-    // if (!myTeamId) return <div className="text-center p-8 text-[var(--color-error)]">Error: Player not found in any team</div>;
+    const mySuggestion = gameState.round.suggestions?.[playerId];
+    const suggestionsCount = Object.keys(gameState.round.suggestions || {}).length;
+
+    useEffect(() => {
+        if (typeof mySuggestion === 'number') {
+            setGuess(mySuggestion);
+        }
+    }, [mySuggestion]);
 
     const isMyTeamActive = gameState.round.activeTeam === myTeamId;
     const isPsychic = gameState.round.psychicId === playerId;
@@ -83,20 +94,71 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                                 </div>
                             </Card>
 
-                            <div className="text-center text-[var(--color-text-muted)] animate-pulse">
-                                Waiting for your team to guess...
+                            <div className="flex justify-center">
+                                <Button onClick={onStartGuessPhase} size="lg">
+                                    Start Guessing
+                                </Button>
                             </div>
                         </div>
                     );
                 }
 
-                // Guesser View (Active Team)
+                return (
+                    <div className="space-y-6 animate-fade-in w-full">
+                        <div className="text-center">
+                            <h2 className="text-2xl font-display text-[var(--color-text-muted)] mb-2">Waiting for Clue</h2>
+                            <p className="text-[var(--color-text-muted)]">{psychicName} is preparing the clue. Ask them to hit "Start Guessing" after they speak it.</p>
+                        </div>
+
+                        <Card className="w-full opacity-80">
+                            <Spectrum
+                                card={gameState.round.spectrum}
+                                target={null}
+                                guess={null}
+                                revealed={false}
+                                interactive={false}
+                            />
+                        </Card>
+                    </div>
+                );
+
+            case 'GUESS_PHASE':
+                if (isPsychic) {
+                    return (
+                        <div className="space-y-6 animate-fade-in w-full">
+                            <div className="text-center">
+                                <h2 className="text-2xl font-display text-[var(--color-secondary)] mb-2">You are the Psychic</h2>
+                                <p className="text-[var(--color-text-muted)]">Your team is submitting suggestions. Lock the final guess when ready.</p>
+                            </div>
+
+                            <Card className="w-full overflow-visible">
+                                <Spectrum
+                                    card={gameState.round.spectrum}
+                                    target={gameState.round.target}
+                                    guess={gameState.round.finalGuess || null}
+                                    revealed={true}
+                                    interactive={false}
+                                />
+                                <div className="mt-8 flex justify-center gap-3 items-center">
+                                    <Button onClick={onLockGuess} size="lg" variant="secondary">
+                                        Lock Final Guess (median)
+                                    </Button>
+                                    <div className="text-[var(--color-text-muted)] text-sm">
+                                        Suggestions: {suggestionsCount}
+                                    </div>
+                                </div>
+                            </Card>
+                        </div>
+                    );
+                }
+
                 if (isMyTeamActive) {
                     return (
                         <div className="space-y-6 animate-fade-in w-full">
                             <div className="text-center">
-                                <h2 className="text-2xl font-display text-[var(--color-primary)] mb-2">Guess the Target</h2>
-                                <p className="text-[var(--color-text-muted)]">Listen to {psychicName}'s clue and adjust the dial.</p>
+                                <h2 className="text-2xl font-display text-[var(--color-primary)] mb-2">Submit Your Suggestion</h2>
+                                <p className="text-[var(--color-text-muted)]">Drag the dial and submit. Median of all suggestions becomes the final guess.</p>
+                                <div className="mt-2 text-xs uppercase tracking-widest text-[var(--color-text-muted)]">Suggestions so far: {suggestionsCount}</div>
                             </div>
 
                             <Card className="w-full overflow-visible">
@@ -108,29 +170,36 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                                     interactive={true}
                                     onGuessChange={setGuess}
                                 />
-                                <div className="mt-8 flex justify-center">
-                                    <Button onClick={() => onSubmitGuess(guess)} size="lg" className="shadow-[0_0_30px_rgba(0,242,234,0.4)]">
-                                        Lock In Guess
-                                    </Button>
+                                <div className="mt-8 flex flex-col gap-3 items-center">
+                                    <div className="text-sm text-[var(--color-text-muted)]">
+                                        Your last submission: {typeof mySuggestion === 'number' ? `${mySuggestion.toFixed(1)}` : 'none'}
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center">
+                                        <Button onClick={() => onSubmitSuggestion(guess)} size="lg" className="shadow-[0_0_30px_rgba(0,242,234,0.4)]">
+                                            Submit Suggestion
+                                        </Button>
+                                        <Button onClick={onLockGuess} size="lg" variant="secondary">
+                                            Lock Final Guess
+                                        </Button>
+                                    </div>
                                 </div>
                             </Card>
                         </div>
                     );
                 }
 
-                // Spectator View (Inactive Team)
                 return (
                     <div className="space-y-6 animate-fade-in w-full">
                         <div className="text-center">
                             <h2 className="text-2xl font-display text-[var(--color-text-muted)] mb-2">Spectating</h2>
-                            <p className="text-[var(--color-text-muted)]">{psychicName} is giving a clue...</p>
+                            <p className="text-[var(--color-text-muted)]">{psychicName} is leading the round.</p>
                         </div>
 
                         <Card className="w-full opacity-80">
                             <Spectrum
                                 card={gameState.round.spectrum}
                                 target={null}
-                                guess={gameState.round.guess} // Show live guess updates if we had them via socket, currently local state only
+                                guess={gameState.round.finalGuess}
                                 revealed={false}
                                 interactive={false}
                             />
@@ -149,7 +218,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                             <Spectrum
                                 card={gameState.round.spectrum}
                                 target={gameState.round.target}
-                                guess={gameState.round.guess}
+                                guess={gameState.round.finalGuess}
                                 revealed={true}
                                 interactive={false}
                             />

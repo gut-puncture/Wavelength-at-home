@@ -24,7 +24,9 @@ export interface Round {
     psychicId: string | null;
     spectrum: SpectrumCard | null;
     target: number | null; // 0-100
-    guess: number | null; // 0-100
+    suggestions: Record<string, number>; // playerId -> 0-100
+    finalGuess: number | null; // 0-100 (median of suggestions or fallback)
+    cardIndex: number | null;
     revealed: boolean;
 }
 
