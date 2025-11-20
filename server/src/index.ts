@@ -2,6 +2,8 @@ import express from 'express';
 import http from 'http';
 import cors from 'cors';
 import { Server } from 'socket.io';
+import { registerSocketEvents } from './socket/events';
+import { Game } from './game/Game';
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
@@ -16,9 +18,12 @@ const io = new Server(server, {
   },
 });
 
+const game = new Game();
+
 io.on('connection', (socket) => {
-  console.log('socket connected', socket.id);
-  socket.emit('state_update', { status: 'stub' });
+  registerSocketEvents(io, socket, game);
+  // Send initial state on connect
+  socket.emit('state_update', game.state);
 });
 
 server.listen(PORT, '0.0.0.0', () => {
