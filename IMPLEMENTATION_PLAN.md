@@ -13,23 +13,23 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 - [x] Add Vitest tests for loader (count/shape) and shuffle (preserves set, changes order).
 
 ## Server: Game Logic (state machine)
-- [ ] Create `server/src/game/errors.ts` with standardized error messages (invalid phase, wrong team, missing psychic, missing targets, start conditions, etc.).
-- [ ] Implement `server/src/game/Game.ts`:
-  - [ ] Constructor loads deck, creates shuffled `deckOrder`, sets `deckCursor=0`, initializes `GameState` (phase=LOBBY, scores=0, activeTeam=A).
-  - [ ] Helpers: `drawCard()`, `randomTarget()`, `computeMedian()`, `computePoints()`, `isActiveTeam(id)`, `guardPhase(expected)`, `resetRound(activeTeam)`.
-  - [ ] Public methods with phase/team guards:
-    - [ ] `joinGame(id, name, teamId)` add/update player, clear isPsychic.
-    - [ ] `renameTeam(teamId, name)` update team name.
-    - [ ] `startGame()` require ≥1 player per team, reset scores/round, phase→ROUND, round.state=ROUND_START, index=1, activeTeam=A.
-    - [ ] `becomePsychic(playerId)` ROUND_START + active team: set psychicId, set isPsychic flags, draw card (with flip), set target, round.state=CLUE.
-    - [ ] `startGuessPhase(playerId)` CLUE + psychic only: round.state=GUESS, clear suggestions/finalGuess.
-    - [ ] `submitSuggestion(playerId, guess)` GUESS + active team: clamp 0–100, set suggestions[playerId]=guess.
-    - [ ] `lockGuess(playerId)` GUESS + active team: compute median or 50; set finalGuess; compute points via bands (≤5=4, ≤10=3, ≤15=2); add to active team score; set round.state=REVEAL, revealed=true, revealedAt=now.
-    - [ ] `nextRound()` REVEAL only: if active team score ≥ winningScore ⇒ phase=GAME_OVER; else round.index++, swap activeTeam, reset round to ROUND_START.
-    - [ ] `resetGame()` keep players/team names, clear scores, reshuffle deck, phase=LOBBY, round reset activeTeam=A.
-    - [ ] `handleDisconnect(playerId)` remove player; if psychic in CLUE/GUESS, reset round to ROUND_START same activeTeam.
-    - [ ] Reconnect logic: name+team match replaces id; else add new player.
-  - [ ] Vitest coverage: scoring diffs (0,5,6,10,11,15,16), median odd/even/single/empty(50), guards reject invalid phases/teams, deck reshuffle after exhaustion, startGame gating, lockGuess rejection outside GUESS, nextRound rejection outside REVEAL, psychic disconnect resets round, resetGame retains players/names.
+- [x] Create `server/src/game/errors.ts` with standardized error messages (invalid phase, wrong team, missing psychic, missing targets, start conditions, etc.).
+- [x] Implement `server/src/game/Game.ts`:
+  - [x] Constructor loads deck, creates shuffled `deckOrder`, sets `deckCursor=0`, initializes `GameState` (phase=LOBBY, scores=0, activeTeam=A).
+  - [x] Helpers: `drawCard()`, `randomTarget()`, `computeMedian()`, `computePoints()`, `isActiveTeam(id)`, `guardPhase(expected)`, `resetRound(activeTeam)`.
+  - [x] Public methods with phase/team guards:
+    - [x] `joinGame(id, name, teamId)` add/update player, clear isPsychic.
+    - [x] `renameTeam(teamId, name)` update team name.
+    - [x] `startGame()` require ≥1 player per team, reset scores/round, phase→ROUND, round.state=ROUND_START, index=1, activeTeam=A.
+    - [x] `becomePsychic(playerId)` ROUND_START + active team: set psychicId, set isPsychic flags, draw card (with flip), set target, round.state=CLUE.
+    - [x] `startGuessPhase(playerId)` CLUE + psychic only: round.state=GUESS, clear suggestions/finalGuess.
+    - [x] `submitSuggestion(playerId, guess)` GUESS + active team: clamp 0–100, set suggestions[playerId]=guess.
+    - [x] `lockGuess(playerId)` GUESS + active team: compute median or 50; set finalGuess; compute points via bands (≤5=4, ≤10=3, ≤15=2); add to active team score; set round.state=REVEAL, revealed=true, revealedAt=now.
+    - [x] `nextRound()` REVEAL only: if active team score ≥ winningScore ⇒ phase=GAME_OVER; else round.index++, swap activeTeam, reset round to ROUND_START.
+    - [x] `resetGame()` keep players/team names, clear scores, reshuffle deck, phase=LOBBY, round reset activeTeam=A.
+    - [x] `handleDisconnect(playerId)` remove player; if psychic in CLUE/GUESS, reset round to ROUND_START same activeTeam.
+    - [x] Reconnect logic: name+team match replaces id; else add new player.
+  - [x] Vitest coverage: scoring diffs (0,5,6,10,11,15,16), median odd/even/single/empty(50), guards reject invalid phases/teams, deck reshuffle after exhaustion, startGame gating, lockGuess rejection outside GUESS, nextRound rejection outside REVEAL, psychic disconnect resets round, resetGame retains players/names.
 
 ## Server: Socket Layer
 - [ ] Create `server/src/socket/events.ts`: bind Socket.IO to Game methods; on each event call, guard errors, emit `error` to requester on failure, emit `state_update` on success.
