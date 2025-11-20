@@ -2,15 +2,15 @@
 Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 
 ## Repo & Tooling Setup
-- [ ] Init server project (`server/`): package.json, tsconfig, vitest.config, scripts (dev/build/test).
+- [x] Init server project (`server/`): package.json, tsconfig, vitest.config, scripts (dev/build/test).
 - [ ] Init client project (`client/`): package.json, tsconfig, vite.config, tailwind config, postcss config, vitest config, setupTests.
-- [ ] Add root `.gitignore`, README pointer to specs, and ensure docs (`SPECIFICATION.md`, `ENGINEERING_PLAN.md`, `requirements-to-flesh-out.md`, `gameplay-prompts-list.md`, `frontend-instructions.md`) are present.
+- [x] Add root `.gitignore`, README pointer to specs, and ensure docs (`SPECIFICATION.md`, `ENGINEERING_PLAN.md`, `requirements-to-flesh-out.md`, `gameplay-prompts-list.md`, `frontend-instructions.md`) are present.
 
 ## Server: Types & Deck
-- [ ] Create `server/src/types.ts` with canonical shapes (TeamId, Player, Team, SpectrumCard, RoundState, Round, GameState).
-- [ ] Create `server/src/deck/loader.ts` to parse `gameplay-prompts-list.md` lines `N. left – right` (supports -, –, —), trim, return array.
-- [ ] Create `server/src/deck/shuffle.ts` with Fisher–Yates shuffle utility.
-- [ ] Add Vitest tests for loader (count/shape) and shuffle (preserves set, changes order).
+- [x] Create `server/src/types.ts` with canonical shapes (TeamId, Player, Team, SpectrumCard, RoundState, Round, GameState).
+- [x] Create `server/src/deck/loader.ts` to parse `gameplay-prompts-list.md` lines `N. left – right` (supports -, –, —), trim, return array.
+- [x] Create `server/src/deck/shuffle.ts` with Fisher–Yates shuffle utility.
+- [x] Add Vitest tests for loader (count/shape) and shuffle (preserves set, changes order).
 
 ## Server: Game Logic (state machine)
 - [ ] Create `server/src/game/errors.ts` with standardized error messages (invalid phase, wrong team, missing psychic, missing targets, start conditions, etc.).
