@@ -32,10 +32,10 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
   - [x] Vitest coverage: scoring diffs (0,5,6,10,11,15,16), median odd/even/single/empty(50), guards reject invalid phases/teams, deck reshuffle after exhaustion, startGame gating, lockGuess rejection outside GUESS, nextRound rejection outside REVEAL, psychic disconnect resets round, resetGame retains players/names.
 
 ## Server: Socket Layer
-- [ ] Create `server/src/socket/events.ts`: bind Socket.IO to Game methods; on each event call, guard errors, emit `error` to requester on failure, emit `state_update` on success.
-- [ ] Events to handle: `join_game`, `rename_team`, `start_game`, `become_psychic`, `start_guess_phase`, `submit_suggestion`, `lock_guess`, `next_round`, `reset_game`.
-- [ ] Server emits: `state_update` (full GameState) after every success; `error {message}` on invalid actions.
-- [ ] Create `server/src/index.ts`: Express app with CORS open, health route, Socket.IO server on 0.0.0.0:3000, wire events, log connects/disconnects.
+- [x] Create `server/src/socket/events.ts`: bind Socket.IO to Game methods; on each event call, guard errors, emit `error` to requester on failure, emit `state_update` on success.
+- [x] Events to handle: `join_game`, `rename_team`, `start_game`, `become_psychic`, `start_guess_phase`, `submit_suggestion`, `lock_guess`, `next_round`, `reset_game`.
+- [x] Server emits: `state_update` (full GameState) after every success; `error {message}` on invalid actions.
+- [x] Create `server/src/index.ts`: Express app with CORS open, health route, Socket.IO server on 0.0.0.0:3000, wire events, log connects/disconnects.
 - [ ] Manual socket sanity (can be postponed until client is ready).
 
 ## Client: Bootstrap & Shared Types
