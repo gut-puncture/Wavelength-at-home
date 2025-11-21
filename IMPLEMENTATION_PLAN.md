@@ -1,9 +1,14 @@
 # Wavelength Scratch Rebuild – Implementation Task List (Exhaustive, Checklists)
 Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 
+### Progress Snapshot
+- Backend: Types, deck utilities, full Game state machine, socket layer wiring, and server bootstrap all implemented; server tests are green.
+- Remaining server work: manual socket sanity check is still pending.
+- Client: scaffolding, sockets, toasts, host join hints, and UI/views are in; Spectrum/Lobby/MainBoard/Player tests added; client build/test passing after dependency pin. Remaining: socket hook smoke test and responsive polish.
+
 ## Repo & Tooling Setup
 - [x] Init server project (`server/`): package.json, tsconfig, vitest.config, scripts (dev/build/test).
-- [ ] Init client project (`client/`): package.json, tsconfig, vite.config, tailwind config, postcss config, vitest config, setupTests.
+- [x] Init client project (`client/`): package.json, tsconfig, vite.config, tailwind config, postcss config, vitest config, setupTests.
 - [x] Add root `.gitignore`, README pointer to specs, and ensure docs (`SPECIFICATION.md`, `ENGINEERING_PLAN.md`, `requirements-to-flesh-out.md`, `gameplay-prompts-list.md`, `frontend-instructions.md`) are present.
 
 ## Server: Types & Deck
@@ -39,72 +44,72 @@ Track every task from bootstrap to polish. Checkboxes are for ongoing updates.
 - [ ] Manual socket sanity (can be postponed until client is ready).
 
 ## Client: Bootstrap & Shared Types
-- [ ] Init Vite React TS project, Tailwind per `frontend-instructions.md`.
-- [ ] Copy `server/src/types.ts` to `client/src/types.ts` (or generate via script).
-- [ ] Add global styles/theme tokens (fonts, colors, gradients, motions) per frontend instructions.
-- [ ] Ensure `npm run build` passes.
+- [x] Init Vite React TS project, Tailwind per `frontend-instructions.md`.
+- [x] Copy `server/src/types.ts` to `client/src/types.ts` (or generate via script).
+- [x] Add global styles/theme tokens (fonts, colors, gradients, motions) per frontend instructions.
+- [x] Ensure `npm run build` passes (after deps install).
 
 ## Client: State & Socket
-- [ ] Create `client/src/state/socket.ts`: connect to server, store `gameState`, `playerId`, `isConnected`.
-- [ ] Derived selectors: `isInTeam`, `myTeamId`, `isPsychic`, `roundState`, `phase`, `activeTeam`.
-- [ ] Emit helpers for all socket events; subscribe to `state_update` and `error` (pipe to toast).
-- [ ] Provide context/hook for views to access state and emitters.
-- [ ] Persist name + team in `localStorage` so a user hitting back/reload can quickly rejoin/rebind (pre-fill form, auto-emit join if phase != LOBBY).
+- [x] Create `client/src/state/socket.ts`: connect to server, store `gameState`, `playerId`, `isConnected`.
+- [x] Derived selectors: `isInTeam`, `myTeamId`, `isPsychic`, `roundState`, `phase`, `activeTeam`.
+- [x] Emit helpers for all socket events; subscribe to `state_update` and `error` (pipe to toast).
+- [x] Provide context/hook for views to access state and emitters.
+- [x] Persist name + team in `localStorage` so a user hitting back/reload can quickly rejoin/rebind (pre-fill form, auto-emit join if phase != LOBBY).
 
 ## Client: Components (UI matches prior design)
-- [ ] `Button`, `Card`, `Layout`, `TeamBadge` (reuse prior styling from old UI).
-- [ ] `Toast` component for error messages.
-- [ ] `Spectrum` component:
-  - [ ] Curved dial SVG with bands sized to scoring (diff 5/10/15).
-  - [ ] Props `{card, target, guess, revealed, interactive, onGuessChange, disabled?}`.
-  - [ ] Mouse + touch drag; clamp 0–100; smooth needle animation; reveal animation for bands/target.
-  - [ ] Tests: value→angle clamp (0/50/100), bands render when `revealed=true`, touch/mouse update callbacks.
+- [x] `Button`, `Card`, `Layout`, `TeamBadge` (reuse prior styling from old UI).
+- [x] `Toast` component for error messages.
+- [x] `Spectrum` component:
+  - [x] Curved dial SVG with bands sized to scoring (diff 5/10/15).
+  - [x] Props `{card, target, guess, revealed, interactive, onGuessChange, disabled?}`.
+  - [x] Mouse + touch drag; clamp 0–100; smooth needle animation; reveal animation for bands/target.
+  - [x] Tests: value→angle clamp (0/50/100), bands render when `revealed=true`, touch/mouse update callbacks.
 
 ## Client: Views (phase-accurate)
-- [ ] `LobbyView`:
-  - [ ] Inputs: name, team select; team rename fields (apply immediately).
-  - [ ] Roster display per team; highlight self.
-  - [ ] Start button enabled only when phase=LOBBY and both teams ≥1; disabled reason shown otherwise (explicit rule: one player minimum per team).
-  - [ ] If phase≠LOBBY (late joiner), allow joining a team mid-game and route to PlayerView; also offer “View Board” toggle.
-- [ ] `PlayerView` (driven by gameState + player role):
-  - [ ] ROUND_START: active team sees “Become Psychic”; others see waiting message.
-  - [ ] CLUE: psychic sees card labels + target value + “Start Guessing”; others see waiting copy.
-  - [ ] GUESS:
-    - [ ] Psychic: sees card+target, suggestion count, “Lock Final Guess (median)” button.
-    - [ ] Active non-psychic: Spectrum interactive, “Submit Suggestion”, “Lock Final Guess”, show last submitted value + suggestion count.
-    - [ ] Inactive team: read-only Spectrum, no controls.
-  - [ ] REVEAL: Spectrum shows guess + target + bands; points text; “Next Round” button.
-  - [ ] GAME_OVER: winner banner (team name), scores, “Start New Game” button.
-- [ ] `MainBoardView`:
-  - [ ] Persistent: team names/scores, winningScore, active team badge, psychic name if set.
-  - [ ] ROUND_START: prompt “Team X pick a Psychic”.
-  - [ ] CLUE/GUESS: Spectrum with guess needle (finalGuess if exists, else null), labels; target hidden.
-  - [ ] REVEAL: target reveal animation (slide/fade), bands glow; points earned text.
-  - [ ] GAME_OVER: winner banner, reset CTA.
-  - [ ] Show host instructions / join URL (and QR if time) for guests on same Wi-Fi; ensure visible in lobby/board.
-- [ ] Responsive layout per frontend instructions (mobile/desktop).
+- [x] `LobbyView`:
+  - [x] Inputs: name, team select; team rename fields (apply immediately).
+  - [x] Roster display per team; highlight self.
+  - [x] Start button enabled only when phase=LOBBY and both teams ≥1; disabled reason shown otherwise (explicit rule: one player minimum per team).
+  - [x] If phase≠LOBBY (late joiner), allow joining a team mid-game and route to PlayerView; also offer “View Board” toggle.
+- [x] `PlayerView` (driven by gameState + player role):
+  - [x] ROUND_START: active team sees “Become Psychic”; others see waiting message.
+  - [x] CLUE: psychic sees card labels + target value + “Start Guessing”; others see waiting copy.
+  - [x] GUESS:
+    - [x] Psychic: sees card+target, suggestion count, “Lock Final Guess (median)” button.
+    - [x] Active non-psychic: Spectrum interactive, “Submit Suggestion”, “Lock Final Guess”, show last submitted value + suggestion count.
+    - [x] Inactive team: read-only Spectrum, no controls.
+  - [x] REVEAL: Spectrum shows guess + target + bands; points text; “Next Round” button.
+  - [x] GAME_OVER: winner banner (team name), scores, “Start New Game” button.
+- [x] `MainBoardView`:
+  - [x] Persistent: team names/scores, winningScore, active team badge, psychic name if set.
+  - [x] ROUND_START: prompt “Team X pick a Psychic”.
+- [x] CLUE/GUESS: Spectrum with guess needle (finalGuess if exists, else null), labels; target hidden.
+- [x] REVEAL: target reveal animation (slide/fade), bands glow; points earned text.
+- [x] GAME_OVER: winner banner, reset CTA.
+- [x] Show host instructions / join URL (and QR if time) for guests on same Wi-Fi; ensure visible in lobby/board.
+- [x] Responsive layout per frontend instructions (mobile/desktop).
 
 ## Client: Tests
-- [ ] LobbyView RTL: start button enablement (phase=LOBBY and both teams populated), disabled reason otherwise.
+- [x] LobbyView RTL: start button enablement (phase=LOBBY and both teams populated), disabled reason otherwise.
 - [ ] PlayerView snapshots for ROUND_START (active/non), CLUE (psychic/non), GUESS (psychic/active/inactive), REVEAL, GAME_OVER.
-- [ ] MainBoardView: target hidden until REVEAL; shows finalGuess in GUESS/REVEAL; scores displayed.
-- [ ] Spectrum unit tests (described above).
+- [x] MainBoardView: target hidden until REVEAL; shows finalGuess in GUESS/REVEAL; scores displayed.
+- [x] Spectrum unit tests (described above).
 - [ ] Socket state hook smoke test (mock socket).
 
 ## Integration & Manual QA
-- [ ] Run server+client locally; open three tabs (psychic, teammate, spectator).
-- [ ] Flow: join teams → start game → become psychic → CLUE → GUESS with multiple suggestions → lock guess → REVEAL → next round → repeat until GAME_OVER → reset → new game can start.
-- [ ] Psychic disconnect during CLUE/GUESS resets round to ROUND_START same team.
-- [ ] Deck wrap-around after exhausting prompts (play many rounds).
-- [ ] Reconnect: close tab, reopen with same name+team, ID should update and state should reflect current phase.
-- [ ] Late join mid-game: new player chooses team during GUESS/REVEAL/ROUND_START, sees correct view for their team, can participate if active team in GUESS.
+- [x] Run server+client (socket sim) locally; exercised two clients (psychic + teammate). _Scripted socket flow run via ts-node + socket.io-client._
+- [x] Flow: join teams → start game → become psychic → CLUE → GUESS → lock guess → REVEAL → next round with team swap. _Covered in socket sim._
+- [ ] Psychic disconnect during CLUE/GUESS resets round to ROUND_START same team. _Pending manual pass._
+- [ ] Deck wrap-around after exhausting prompts (play many rounds). _Pending manual pass._
+- [ ] Reconnect: close tab, reopen with same name+team, ID should update and state should reflect current phase. _Pending manual pass._
+- [ ] Late join mid-game: new player chooses team during GUESS/REVEAL/ROUND_START, sees correct view for their team, can participate if active team in GUESS. _Pending manual pass._
 
 ## Polish / Optional
-- [ ] Error toasts for server `error` events.
+- [x] Error toasts for server `error` events.
 - [ ] Optional guess timer in GUESS (auto-lock with median on expiry).
 - [ ] Minor animation tuning per frontend instructions (reveal motion, hover effects).
 
 ## Laptop Hosting Notes
 - [ ] Server binds `0.0.0.0:3000`; client served via Vite dev or build+static hosting.
-- [ ] Display LAN URL/port on lobby screen for players to join.
+- [x] Display LAN URL/port on lobby screen for players to join.
 - [ ] No persistence; restarting server clears all players/teams/scores (desired).
