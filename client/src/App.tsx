@@ -31,7 +31,7 @@ function App() {
   useEffect(() => {
     if (!gameState) return;
     if (gameState.phase === 'LOBBY') {
-      if (viewMode !== 'BOARD') setViewMode('LOBBY');
+      if (viewMode !== 'LOBBY') setViewMode('LOBBY');
       return;
     }
     if (derived.isInTeam) {

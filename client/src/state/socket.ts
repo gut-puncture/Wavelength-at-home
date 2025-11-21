@@ -36,6 +36,7 @@ const DEFAULT_STATE: State = {
 let socket: Socket | null = null;
 let state: State = { ...DEFAULT_STATE };
 let derived: DerivedState = computeDerived(state);
+let snapshot = { state, derived };
 const listeners = new Set<() => void>();
 let pendingProfile: StoredProfile | null = null;
 
@@ -71,6 +72,7 @@ function setState(partial: Partial<State> | ((prev: State) => Partial<State>)) {
   const nextPartial = typeof partial === 'function' ? partial(state) : partial;
   state = { ...state, ...nextPartial };
   derived = computeDerived(state);
+  snapshot = { state, derived };
   listeners.forEach(listener => listener());
 }
 
@@ -155,8 +157,8 @@ function ensureSocket(url?: string) {
   if (!baseUrl) {
     throw new Error('No socket URL available');
   }
+  // Allow polling fallback in case websockets are blocked on the network.
   socket = io(baseUrl, {
-    transports: ['websocket'],
     autoConnect: true,
   });
   bindSocketEvents(socket);
@@ -219,7 +221,7 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-const getSnapshot = () => ({ state, derived });
+const getSnapshot = () => snapshot;
 
 const useSocketStore = () =>
   useSyncExternalStore(
