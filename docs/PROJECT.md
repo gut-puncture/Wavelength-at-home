@@ -208,7 +208,7 @@ Everything else is quiet and instant. The skeleton has the mechanics of each mom
 
 ## What every look must provide
 
-A look is a folder in `client/look/`. The laptop writes one look into the page: the one asked for with `?look=<folder>`, else `DEFAULT_LOOK` in `shared/config.js`. The designed looks share `client/look/kit.js` and `kit.css` (structure, wiring and the dial's layout) and supply only their own drawing and stylesheet; see `docs/DESIGN.md`. It draws `app.view`, calls `app.tap`, `app.do`, `app.join` and `app.moveMarker`, and uses `attachDrag` and `attachHold` from `client/core/dial.js` for the dial and the hold buttons. It shows the sentence from `describe()` in `client/core/status.js`. Try one with `?look=<folder>`.
+A look is a folder in `client/look/`. The laptop writes one look into the page: the one asked for with `?look=<folder>`, else `DEFAULT_LOOK` in `shared/config.js`. The gulmohar look is one folder with its own script, stylesheet, sound and fonts; its values are in `docs/DESIGN.md`. It draws `app.view`, calls `app.tap`, `app.do`, `app.join` and `app.moveMarker`, and uses `attachDrag` and `attachHold` from `client/core/dial.js` for the dial and the hold buttons. It shows the sentence from `describe()` in `client/core/status.js`. Try one with `?look=<folder>`.
 
 The robot run and the speed table reach the page only through these hooks, so a look must keep them:
 

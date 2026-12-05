@@ -131,6 +131,9 @@ async function fastRound() {
   await act(giver, 'clue_given'); await phaseIs('guess');
   await Promise.all(guessers.map((g, i) => g.page.evaluate((v) => window.__tz.moveMarker(v), Math.max(0, Math.min(1000, target + 300 + i * 20 - (target > 500 ? 600 : 0))))));
   await until(async () => (await peek(guessers[0])).can.hold, { what: 'lock to be offered' });
+  // every marker must have reached the laptop first: one arriving after the hold begins would rightly cancel it
+  await until(async () => (await guessers[0].page.evaluate(() => window.__tz.markers.size)) >= guessers.length, { what: 'every marker to arrive' });
+  await sleep(80);
   await act(guessers[0], 'hold'); await phaseIs('bet');
   await act(bettors[0], 'pick', { side: 'left' });
   await until(async () => (await peek(bettors[0])).can.hold, { what: 'bet lock to be offered' });
@@ -180,7 +183,7 @@ try {
   await until(async () => (await peek(screen)).rev && (await screen.page.evaluate(() => window.__tz.view.players.length)) === 12, { what: '12 players' });
   const kb = Math.max(...joinBytes) / 1024;
   row(5, 'Joining: link opened to name box ready', `${BUDGET.joinMs} ms`, ms(median(joinTimes)), median(joinTimes) <= BUDGET.joinMs, `middle of 5, worst ${ms(Math.max(...joinTimes))}`);
-  row(5, 'Joining: everything downloaded', `${BUDGET.joinKB} KB`, kb.toFixed(1) + ' KB', kb <= BUDGET.joinKB, 'plain look, no fonts yet: re-measure with the finished look');
+  row(5, 'Joining: everything downloaded', `${BUDGET.joinKB} KB`, kb.toFixed(1) + ' KB', kb <= BUDGET.joinKB, 'the gulmohar look with both fonts');
 
   // ---- teams of 7 and 5, so that six fingers can drag at once ----
   for (;;) {
@@ -278,7 +281,6 @@ try {
   const fps = Math.min(...frames.map((f) => 1000 / (f.reduce((a, b) => a + b, 0) / f.length)));
   row(4, 'Smoothness while dragging: frames over 33 ms', String(BUDGET.longFrames), String(longFrames), longFrames <= BUDGET.longFrames, `${frames.reduce((a, f) => a + f.length, 0)} frames on ${frames.length} slowed phone(s), longest ${ms(Math.max(...frames.flat()))}`);
   row(4, 'Smoothness while dragging: frames a second', `${BUDGET.fps} or more`, fps.toFixed(1), fps >= BUDGET.fps, 'the slowest of the slowed phones');
-  row(4, 'Smoothness during the reveal', '0 over 33 ms', 'not measured yet', null, 'the plain look has no reveal motion; measure with the finished look');
   const rates = guessers.map((g, i) => g.sent.slice(sentBefore[i]).filter((f) => f.text[0] === 'm').length / sweepSecs);
   const moveFrames = waiter.frames.filter((f) => f.text[0] === 'm').map((f) => f.text.length);
 
@@ -295,9 +297,13 @@ try {
   await act(bettors[0], 'pick', { side: 'right' });
   await until(async () => (await peek(bettors[0])).can.hold, { what: 'bet lock' });
   await Promise.all(everyone().map((p) => perf(p, () => { window.__perf.reveal = null; })));
+  await Promise.all(slowGuessers.map((g) => perf(g, () => window.__perf.startFrames())));
   await act(bettors[0], 'hold'); await phaseIs('reveal');
   const first = await until(async () => { const t = await Promise.all(everyone().map((p) => perf(p, () => window.__perf.reveal))); return t.every((x) => x !== null) ? t : null; }, { what: 'reveal everywhere' });
-  await sleep(300);
+  await sleep(1200); // the lock closing in, then the flower opening: about 0.8 s of motion
+  const revealFrames = (await Promise.all(slowGuessers.map((g) => perf(g, () => { window.__perf.framing = false; return window.__perf.frames; })))).map((f) => f.slice(2));
+  const revealLong = revealFrames.flat().filter((f) => f > 33).length;
+  row(4, 'Smoothness during the lock and the reveal: frames over 33 ms', String(BUDGET.longFrames), String(revealLong), revealLong <= BUDGET.longFrames, `${revealFrames.flat().length} frames on ${revealFrames.length} slowed phone(s), longest ${ms(Math.max(...revealFrames.flat()))}`);
   await phones[0].page.screenshot({ path: path.join(OUT, 'perf-reveal.png') });
   await screen.page.screenshot({ path: path.join(OUT, 'perf-screen-reveal.png') });
   const gaps = [Math.max(...first) - Math.min(...first)];

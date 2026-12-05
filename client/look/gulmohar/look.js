@@ -453,7 +453,7 @@ export function mount(root, app) {
       return h;
     }
     if (r.target !== undefined) return '<span class="key"><i class="sw p4"></i>4<i class="sw p3"></i>3<i class="sw p2"></i>2 points. Aim at the line.</span>';
-    if (view.phase === 'guess' && Object.keys(r.markers).length) return 'The needle rests in the middle of the markers';
+    if (view.phase === 'guess' && Object.keys(r.markers).length) return 'The needle rests at the middle marker';
     if (view.phase === 'bet') return 'Guess locked';
     return '';
   }

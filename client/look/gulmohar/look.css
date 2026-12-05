@@ -153,7 +153,11 @@ section[data-s] { display: contents; }
 .ends[data-len="l"] .end { font-size: clamp(18px, 2.6vh, 23px); }
 
 .actions { order: 7; display: flex; flex-direction: column; gap: 6px; min-height: 60px; }
-.alts { display: flex; justify-content: space-between; gap: 16px; }
+.alts { display: flex; gap: 16px; }
+.alts [data-do="skip_me"] { margin-left: auto; }
+/* Two buttons that follow each other on one phone never share a place: Next sits right, whatever comes after it sits left. */
+.actions > .btn { align-self: flex-start; min-width: 58%; border-radius: var(--leaflet-l); }
+.actions > .btn[data-do="next"] { align-self: flex-end; min-width: 40%; border-radius: var(--leaflet); }
 .lockrow { display: flex; gap: 8px; }
 .lockrow .hold { flex: 1 1 0; }
 .lockrow:has(.pick:not([hidden])) .btn { font-size: 17px; padding: 0 12px; }
@@ -177,7 +181,7 @@ section[data-s] { display: contents; }
 [data-show="over"] [data-total-label] { display: none; }
 [data-show="over"] .solo .tn { color: var(--cream); font-size: 22px; }
 [data-show="over"] .actions { gap: 4px; }
-[data-show="over"] .actions .link { align-self: center; }
+[data-show="over"] .actions .link { align-self: flex-start; }
 
 .overlay { position: fixed; inset: 0; z-index: 10; background: var(--night); display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 28px; font-size: 26px; line-height: 1.25; font-weight: 700; }
 .overlay .fill { position: static; height: 6px; border-radius: 3px; }

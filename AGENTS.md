@@ -20,7 +20,7 @@ Security is light on purpose: home Wi-Fi, no accounts, nothing stored about anyo
 - A player is their phone, not their connection. A refresh, a locked screen or a Wi-Fi blip never costs a seat.
 - Every screen always says what to do now, or who everyone is waiting for (`client/core/status.js`).
 - Game logic and look are separate: `client/core/` is logic, `client/look/<name>/` is a look. A look can be replaced whole and must keep the hooks listed in `docs/PROJECT.md`.
-- Every visual choice has a one-line reason from the product (`docs/DESIGN.md`, written with the look).
+- The look's colours, type and components, with their values, are listed in `docs/DESIGN.md`. Every colour means one thing everywhere.
 - Nobody edits `checks/` to make a check pass. Budgets change only by the lead, with the reason written in `docs/STATUS.md`.
 - No unit tests. No new dependency without a reason written in `docs/PROJECT.md`.
 - Cards: off limits are religion, caste and politics, in every deck.
@@ -34,5 +34,5 @@ Security is light on purpose: home Wi-Fi, no accounts, nothing stored about anyo
 
 ## Where things live
 
-- `shared/`: numbers and arithmetic used by both sides. `server/`: the one server and the game. `client/core/`: phone logic. `client/look/plain/`: the placeholder look. `cards/`: the two decks, one card per line. `checks/`: the two standing checks.
+- `shared/`: numbers and arithmetic used by both sides. `server/`: the one server and the game. `client/core/`: phone logic. `client/look/gulmohar/`: the look (`plain/` is the bare placeholder). `cards/`: the two decks, one card per line. `checks/`: the two standing checks.
 - `docs/PROJECT.md`: what was agreed and why. `docs/STATUS.md`: where things stand; rewrite it when they change. `docs/PROCESS.md`: how we work; read it before building. `docs/ASTRA_BRIEF_TEMPLATE.md`, `docs/CODEX.md`: speed work through Codex.
