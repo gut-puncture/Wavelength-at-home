@@ -1,0 +1,19 @@
+{
+  "name": "thoda-zyada",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/index.js",
+    "play": "node checks/play.js",
+    "perf": "node checks/perf.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

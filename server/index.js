@@ -1,0 +1,268 @@
+// The one command: serves the pages, runs the room, prints the join link and QR code.
+//   npm start            (options: --port 3210  --no-open  --new  --data <folder>)
+import http from 'node:http';
+import os from 'node:os';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { WebSocketServer } from 'ws';
+import qrcode from 'qrcode-generator';
+import { GAME_NAME, MOVE_RELAY_MS } from '../shared/config.js';
+import { loadCards } from './cards.js';
+import * as game from './game.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const flag = (name) => argv.includes('--' + name);
+const opt = (name, fallback) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback; };
+const DATA_DIR = path.resolve(opt('data', path.join(ROOT, '.data')));
+const SAVE_FILE = path.join(DATA_DIR, 'room.json');
+const STALE_MS = 6 * 60 * 60 * 1000; // a saved game older than this is last night's: start fresh
+let port = Number(opt('port', process.env.PORT || 3210));
+const fixedPort = argv.includes('--port');
+
+const cards = loadCards();
+const ctx = () => ({ now: Date.now(), rand: Math.random, cards });
+
+// ---------- the room, kept on disk so a restart picks up at the same point ----------
+let room = null;
+if (!flag('new') && existsSync(SAVE_FILE)) {
+  try {
+    const saved = JSON.parse(readFileSync(SAVE_FILE, 'utf8'));
+    if (saved.v === 1 && Date.now() - saved.savedAt < STALE_MS) { room = saved; game.afterRestart(room, Date.now()); }
+  } catch (e) { console.error('Could not read the saved game, starting fresh:', e.message); }
+}
+if (!room) room = game.createRoom(ctx());
+
+let saveTimer = null;
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  room.savedAt = Date.now();
+  mkdirSync(DATA_DIR, { recursive: true });
+  writeFileSync(SAVE_FILE + '.tmp', JSON.stringify(room));
+  renameSync(SAVE_FILE + '.tmp', SAVE_FILE);
+}
+const saveSoon = (ms) => { if (!saveTimer) saveTimer = setTimeout(saveNow, ms); };
+
+// ---------- the join link ----------
+function lanAddress() {
+  const nets = os.networkInterfaces();
+  const names = Object.keys(nets).sort((a, b) => (a === 'en0' ? -1 : b === 'en0' ? 1 : 0));
+  for (const n of names) for (const i of nets[n] || []) if (i.family === 'IPv4' && !i.internal) return i.address;
+  return 'localhost';
+}
+const joinUrl = () => `http://${lanAddress()}:${port}`;
+function qrModules(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount();
+  return { n, dark: (r, c) => r >= 0 && c >= 0 && r < n && c < n && q.isDark(r, c) };
+}
+function qrSvg(text) {
+  const { n, dark } = qrModules(text);
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (dark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+function qrTerminal(text) {
+  const { n, dark } = qrModules(text);
+  let out = '';
+  for (let r = -2; r < n + 2; r += 2) {
+    out += '  \x1b[47m\x1b[30m';
+    for (let c = -2; c < n + 2; c++) {
+      const top = dark(r, c), bottom = dark(r + 1, c);
+      out += top && bottom ? '█' : top ? '▀' : bottom ? '▄' : ' ';
+    }
+    out += '\x1b[0m\n';
+  }
+  return out;
+}
+
+// ---------- pages ----------
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.json': 'application/json', '.ico': 'image/x-icon',
+};
+const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.json']);
+const fileCache = new Map();
+function loadFile(file) {
+  let st;
+  try { st = statSync(file); } catch { return null; }
+  if (!st.isFile()) return null;
+  const hit = fileCache.get(file);
+  if (hit && hit.mtime === st.mtimeMs) return hit;
+  const ext = path.extname(file);
+  let body = readFileSync(file);
+  if (ext === '.html') body = Buffer.from(body.toString('utf8').replaceAll('%GAME_NAME%', GAME_NAME));
+  const entry = {
+    mtime: st.mtimeMs, body, type: TYPES[ext] || 'application/octet-stream',
+    gz: COMPRESS.has(ext) ? gzipSync(body, { level: 9 }) : null,
+    etag: '"' + createHash('sha1').update(body).digest('base64url').slice(0, 16) + '"',
+  };
+  fileCache.set(file, entry);
+  return entry;
+}
+function send(req, res, entry) {
+  const headers = { 'Content-Type': entry.type, 'Cache-Control': 'no-cache', ETag: entry.etag };
+  if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); return res.end(); }
+  const gz = entry.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  if (gz) headers['Content-Encoding'] = 'gzip';
+  const body = gz ? entry.gz : entry.body;
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+const server = http.createServer((req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    let p = decodeURIComponent(url.pathname);
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    if (p === '/qr.svg') {
+      const body = Buffer.from(qrSvg(joinUrl()));
+      res.writeHead(200, { 'Content-Type': TYPES['.svg'], 'Cache-Control': 'no-store', 'Content-Length': body.length });
+      return res.end(body);
+    }
+    let file;
+    if (p === '/' || p === '/screen') file = path.join(ROOT, 'client', 'index.html');
+    else if (p.startsWith('/shared/')) file = path.join(ROOT, p);
+    else file = path.join(ROOT, 'client', p);
+    const okRoot = file.startsWith(path.join(ROOT, 'client') + path.sep) || file.startsWith(path.join(ROOT, 'shared') + path.sep);
+    const entry = okRoot ? loadFile(file) : null;
+    if (!entry) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    send(req, res, entry);
+  } catch (e) {
+    console.error('Page request failed:', e);
+    res.writeHead(500); res.end();
+  }
+});
+
+// ---------- phones and screens ----------
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
+const sockets = new Set();
+const playerOf = (ws) => (ws.pid ? game.byId(room, ws.pid) : null);
+
+let viewAt = Date.now(); // the moment of the last look at the room; every view of one rev is worked out at this moment
+function sendView(ws, now = viewAt) {
+  if (ws.readyState === 1 && ws.role) ws.send(JSON.stringify(game.viewFor(room, playerOf(ws), now)));
+}
+let deadlineTimer = null;
+// Call after anything changed: lets due things happen, saves, tells every screen, sets the next alarm.
+function changed() {
+  const c = ctx();
+  while (game.tick(room, c)) { /* a hold finishing can lead straight to a reveal */ }
+  saveSoon(100);
+  viewAt = c.now;
+  for (const ws of sockets) sendView(ws);
+  clearTimeout(deadlineTimer);
+  const at = game.nextDeadline(room, c.now);
+  if (at !== null) deadlineTimer = setTimeout(() => { room.rev += 1; changed(); }, Math.max(1, at - Date.now()));
+}
+function refreshPresence(p) {
+  if (!p) return false;
+  let on = false;
+  for (const ws of sockets) if (ws.pid === p.id && ws.visible) on = true;
+  return game.setOnline(room, p, on, Date.now());
+}
+
+// Marker positions are passed on in small batches, as short text: "m<seat>:<value>,<seat>:<value>"
+const movePending = new Map();
+let moveTimer = null;
+function flushMoves() {
+  moveTimer = null;
+  let msg = 'm';
+  for (const [seat, v] of movePending) msg += (msg.length > 1 ? ',' : '') + seat + ':' + v;
+  movePending.clear();
+  for (const ws of sockets) if (ws.readyState === 1 && ws.role) ws.send(msg);
+}
+
+function onMessage(ws, text) {
+  if (text[0] === 'm') { // "m512": this phone's marker moved to 512
+    const p = playerOf(ws);
+    const v = /^m\d{1,4}$/.test(text) ? Number(text.slice(1)) : NaN;
+    const r = game.setMarker(room, p, v, Date.now());
+    if (!r) return;
+    movePending.set(p.seat, v);
+    if (!moveTimer) moveTimer = setTimeout(flushMoves, MOVE_RELAY_MS);
+    saveSoon(1000);
+    if (r.view) changed();
+    return;
+  }
+  let msg;
+  try { msg = JSON.parse(text); } catch { return; }
+  if (!msg || typeof msg !== 'object') return;
+  const refuse = (why) => ws.send(JSON.stringify({ t: 'no', n: msg.n, why }));
+  if (msg.t === 'hello') {
+    ws.role = msg.role === 'screen' ? 'screen' : 'phone';
+    ws.secret = ws.role === 'phone' && typeof msg.s === 'string' ? msg.s : null;
+    const p = ws.secret ? game.bySecret(room, ws.secret) : null;
+    ws.pid = p ? p.id : null;
+    ws.send(JSON.stringify({ t: 'hi', name: GAME_NAME, url: joinUrl() }));
+    if (refreshPresence(p)) changed(); else sendView(ws);
+    return;
+  }
+  if (!ws.role) return;
+  if (msg.t === 'ping') return ws.send(JSON.stringify({ t: 'pong', n: msg.n, now: Date.now() }));
+  if (msg.t === 'vis') { ws.visible = msg.on !== false; if (refreshPresence(playerOf(ws))) changed(); return; }
+  if (ws.role !== 'phone') return;
+  if (msg.t === 'join') {
+    const why = game.join(room, ws.secret, msg.name, ctx());
+    if (why) return refuse(why);
+    const p = game.bySecret(room, ws.secret);
+    for (const other of sockets) if (other !== ws && other.pid === p.id) other.pid = null; // a seat taken back by name
+    ws.pid = p.id;
+    refreshPresence(p);
+    return changed();
+  }
+  if (msg.t === 'do') {
+    const why = game.act(room, playerOf(ws), msg.m, msg.a, ctx());
+    if (why) return refuse(why);
+    return changed();
+  }
+}
+
+wss.on('connection', (ws) => {
+  ws.role = null; ws.pid = null; ws.visible = true; ws.alive = true;
+  sockets.add(ws);
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) return;
+    try { onMessage(ws, data.toString()); } catch (e) { console.error('Message failed:', e); }
+  });
+  ws.on('close', () => { sockets.delete(ws); if (refreshPresence(playerOf(ws))) changed(); });
+  ws.on('error', () => {});
+});
+// A phone that dropped off the Wi-Fi without saying goodbye is noticed within 8 seconds.
+setInterval(() => {
+  for (const ws of sockets) {
+    if (!ws.alive) { ws.terminate(); continue; }
+    ws.alive = false;
+    try { ws.ping(); } catch { /* closing */ }
+  }
+}, 4000).unref();
+
+// ---------- start ----------
+function listen() {
+  server.listen(port, '0.0.0.0');
+}
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE' && !fixedPort && port < 3230) { port += 1; return listen(); }
+  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Is the game already running?` : e);
+  process.exit(1);
+});
+server.on('listening', () => {
+  const url = joinUrl(), screen = `http://localhost:${port}/screen`;
+  console.log(`\n  ${GAME_NAME} is running.\n`);
+  console.log(`  Phones: scan this, or open  ${url}\n`);
+  console.log(qrTerminal(url));
+  console.log(`  Big screen (this laptop or a TV): ${screen}`);
+  if (room.players.length) console.log(`  Picked up the saved game (${room.players.length} players). For a clean start: npm start -- --new`);
+  console.log('  To stop: Ctrl+C\n');
+  if (!flag('no-open') && process.platform === 'darwin') execFile('open', [screen], () => {});
+  changed();
+});
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { saveNow(); } catch { /* best effort */ } process.exit(0); });
+process.on('uncaughtException', (e) => { console.error('Unexpected error (the game keeps running):', e); });
+listen();

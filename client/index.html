@@ -1,13 +1,23 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>client</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>%GAME_NAME%</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/look/plain/look.css">
+<link rel="modulepreload" href="/shared/config.js">
+<link rel="modulepreload" href="/shared/rules.js">
+<link rel="modulepreload" href="/core/net.js">
+<link rel="modulepreload" href="/core/app.js">
+<link rel="modulepreload" href="/core/dial.js">
+<link rel="modulepreload" href="/core/status.js">
+<link rel="modulepreload" href="/look/plain/look.js">
+<script type="module" src="/main.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This game needs JavaScript turned on.</noscript>
+</body>
 </html>
