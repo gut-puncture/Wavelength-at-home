@@ -6,7 +6,7 @@ Last rewritten 2026-12-06, at the end of the skeleton phase (phases 1 and 2 of `
 
 The whole game, end to end, with a deliberately plain look: joining by QR code, lobby and teams, clue, shared live dial, hold to lock, the other team's bet, the reveal, game end, play again, the 2 to 3 player mode, the big screen, late joiners, phones that sleep or refresh, the laptop restarting mid-game. Cards: 302 in the party deck (Shailesh's 42 kept as written) and 48 in the after-hours deck.
 
-Robot run (`npm run play`, 2026-12-06, seed 40116 era run):
+Robot run (`npm run play`, 2026-12-06):
 
 - Scoring check: passed, 22 hand-worked rounds over 3 games.
 - Case walk-through: passed, 22 cases.
