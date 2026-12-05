@@ -10,6 +10,7 @@ export const JOIN_ERRORS = {
   name_bad: 'Type a name first.',
   name_taken: 'Someone here already has that name. Add a letter?',
   full: 'This game is full (12 players). You can watch on the big screen.',
+  full_back: 'This game is full (12 players). If you were playing, type your name to take your seat back.',
   bad_phone: 'This browser could not join. Try reloading the page.',
 };
 
@@ -35,7 +36,7 @@ export function describe(view, app) {
       : { text: `${nameOf(view, view.endHold.by)} is ending the game. Tap anywhere to stop them.`, waiting: false };
   }
   if (!you && !screen) {
-    if (view.full) return { text: JOIN_ERRORS.full, waiting: true };
+    if (view.full) return { text: JOIN_ERRORS.full_back, waiting: false };
     return { text: view.phase === 'lobby' ? 'Type your name to join.' : 'A game is on. Type your name to jump in.', waiting: false };
   }
 

@@ -155,7 +155,7 @@ export function mount(root, app) {
     el.arc.setAttribute('viewBox', `0 0 ${width} ${h}`);
     el.arc.innerHTML = svg;
   }
-  new ResizeObserver(() => {
+  function measure() { // the dial's size on this screen; everything on it is placed from this
     const w = el.dial.clientWidth;
     if (!w || w === width) return;
     width = w; arcKey = '';
@@ -163,7 +163,8 @@ export function mount(root, app) {
     el.needle.style.top = (w / 2) + 'px';
     el.needle.style.height = (w / 2 - TRACK_INSET) + 'px';
     drawArc(); drawMarkers();
-  }).observe(el.dial);
+  }
+  new ResizeObserver(measure).observe(el.dial);
 
   // ----- buttons -----
   root.addEventListener('click', (e) => {
@@ -201,7 +202,7 @@ export function mount(root, app) {
     if (app.role === 'screen') {
       if (name === 'lock') beep(440, 0.15);
       if (name === 'reveal') beep(data.points ? 880 : 220, 0.4);
-    } else if (navigator.vibrate) {
+    } else if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) { // browsers refuse to vibrate before the first tap
       navigator.vibrate(name === 'reveal' ? [80, 60, 120] : name === 'turn' ? 200 : 60);
     }
   });
@@ -248,7 +249,6 @@ export function mount(root, app) {
 
     const which = !you && !screen ? 'join' : view.phase === 'lobby' ? 'lobby' : view.phase === 'over' ? 'over' : 'play';
     for (const [name, s] of Object.entries(sections)) s.hidden = name !== which;
-    if (!you && !screen) $('[data-join-form]').hidden = view.full;
 
     // header
     const teams = view.mode === 'teams', playing = which === 'play' || which === 'over';
@@ -286,6 +286,7 @@ export function mount(root, app) {
       el.hold.hidden = !(can.hold || holding);
       setText(el.hold, view.phase === 'bet' ? 'Press and hold to lock the bet' : 'Press and hold to lock the guess');
       el.dial.classList.toggle('drag', canDrag());
+      if (!width) measure(); // first time the dial is on screen: do not wait a frame to draw it
       drawArc(); drawMarkers();
     }
 

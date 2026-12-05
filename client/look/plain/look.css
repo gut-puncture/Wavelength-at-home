@@ -102,3 +102,14 @@ form { display: flex; flex-direction: column; gap: 10px; }
 #app.screen .invite { font-size: 26px; }
 #app.screen .result { font-size: 30px; }
 #app.screen .roster { font-size: 24px; }
+
+/* small phones: everything must fit without scrolling */
+@media (max-width: 340px), (max-height: 620px) {
+  #app { gap: 6px; }
+  .card { font-size: 14px; line-height: 1.2; }
+  .now { font-size: 15px; }
+  button.big, .bets button { min-height: 46px; font-size: 16px; }
+  .dial { max-width: min(520px, 100vh - 330px); }
+  .actions { gap: 6px; }
+  .result { font-size: 15px; }
+}
