@@ -8,10 +8,12 @@ import {
 } from '../shared/config.js';
 import { needle, pointsFor, betWins, cleanName, validMarker } from '../shared/rules.js';
 
+// Funny and neutral: food, habits, school. Never a city, region, language or community.
 const TEAM_NAME_PAIRS = [
   ['Chai Gang', 'Coffee Gang'], ['Team Jugaad', 'Team Bindaas'], ['Samosa Squad', 'Jalebi Gang'],
-  ['Aloo Parathas', 'Paneer Tikkas'], ['Overthinkers', 'Underthinkers'], ['Dilli Wale', 'Bombay Wale'],
+  ['Aloo Parathas', 'Paneer Tikkas'], ['Overthinkers', 'Underthinkers'], ['Snooze Button', 'Five More Minutes'],
   ['Backbenchers', 'Frontbenchers'], ['Night Owls', 'Early Birds'], ['Maggi Lovers', 'Momo Lovers'],
+  ['Extra Cheese', 'No Onion'], ['Seen Zone', 'Typing…'], ['Window Seat', 'Aisle Seat'],
 ];
 
 const other = (t) => (t === 'A' ? 'B' : 'A');

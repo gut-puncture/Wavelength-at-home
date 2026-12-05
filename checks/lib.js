@@ -33,8 +33,9 @@ export async function until(fn, { ms = 10000, every = 40, what = 'condition' } =
 
 // ---------- the real server, as `npm start` runs it ----------
 export class Server {
-  constructor(port, dataDir = null) {
+  constructor(port, dataDir = null, extraArgs = []) {
     this.port = port;
+    this.extraArgs = extraArgs;
     this.own = !dataDir;
     this.dataDir = dataDir || mkdtempSync(path.join(tmpdir(), 'tz-'));
     this.errors = [];
@@ -43,6 +44,7 @@ export class Server {
   async start({ fresh = false } = {}) {
     const args = ['server/index.js', '--port', String(this.port), '--no-open', '--data', this.dataDir];
     if (fresh) args.push('--new');
+    args.push(...this.extraArgs);
     this.proc = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     this.pid = this.proc.pid;
     this.proc.stderr.on('data', (d) => this.errors.push(String(d)));
@@ -221,4 +223,114 @@ export class Phone {
   // Speak to the laptop directly through this page's own connection (for cheating attempts).
   async sendRaw(text) { await this.page.evaluate((t) => window.__tz.net.send(t), text); }
   async throttle(rate) { await this.cdp.send('Emulation.setCPUThrottlingRate', { rate }); }
+}
+
+// ---------- the layout check ----------
+// Runs inside a page and lists every fault it can see: anything off the screen, cut short or drawn
+// over something else; text smaller than the room allows or with too little contrast; anything to
+// press that is under 48 px. It reads only what is drawn; it knows nothing about any look.
+// The rules: phones, text at least 16 px; the big screen, at least 3.3% of its height; contrast at least 7 to 1.
+export function layoutFaults() {
+  const W = window.innerWidth, H = window.innerHeight, root = document.getElementById('app'), out = [];
+  const big = window.__tz && window.__tz.role === 'screen';
+  const MIN_TEXT = big ? Math.floor(H * 0.033) : 16, MIN_CONTRAST = 7, MIN_TAP = 48;
+  const overlay = [...root.querySelectorAll('.overlay')].find((o) => !o.hidden);
+  const scope = overlay || root;
+  const shown = (el) => { if (el.closest('[hidden]') || !el.getClientRects().length) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.opacity !== '0'; };
+  const scroller = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowY)) return a; return null; };
+  const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  const name = (el) => `"${(el.textContent || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 28)}"`;
+  const rgba = (c) => { const m = c.match(/[\d.]+/g) || [0, 0, 0, 0]; return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const ground = (el) => { // the colour behind an element's words, with anything see-through laid over it
+    const layers = [];
+    for (let a = el; a; a = a.parentElement) {
+      const c = rgba(getComputedStyle(a).backgroundColor);
+      if (c[3] > 0) layers.push(c);
+      if (c[3] >= 0.99) break;
+    }
+    let bg = [255, 255, 255, 1];
+    for (const c of layers.reverse()) bg = over(c, bg);
+    const btn = el.closest('button');
+    for (const f of btn ? btn.querySelectorAll('.fill') : []) if (f.offsetHeight > btn.offsetHeight / 2) bg = over(rgba(getComputedStyle(f).backgroundColor), bg); // a hold filling up darkens the button
+    return bg;
+  };
+  if (document.documentElement.scrollWidth > W + 1) out.push('the page is wider than the screen');
+  if (document.documentElement.scrollHeight > H + 1) out.push('the page is taller than the screen');
+  const things = [];
+  for (const el of scope.querySelectorAll('*')) {
+    if (el.closest('svg') && el.tagName !== 'text') continue;
+    if (!shown(el)) continue;
+    const marker = el.matches('[data-marker]');
+    const isText = ownText(el), solid = isText || /^(BUTTON|INPUT|IMG)$/.test(el.tagName) || el.tagName === 'text' || marker;
+    if (!solid) continue;
+    let b = el.getBoundingClientRect();
+    b = { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+    if (isText && !marker && !/^(BUTTON|INPUT)$/.test(el.tagName) && el.tagName !== 'text' && !el.matches('.plate')) { // the words themselves, not the box they sit in
+      const r = document.createRange(); r.selectNodeContents(el); const t = r.getBoundingClientRect();
+      if (t.width) b = { left: Math.max(b.left, t.left), right: Math.min(b.right, t.right), top: Math.max(b.top, t.top), bottom: Math.min(b.bottom, t.bottom) };
+    }
+    const sc = scroller(el);
+    if (sc) { // inside a list that scrolls: only the part on show counts
+      const s = sc.getBoundingClientRect();
+      b = { left: Math.max(b.left, s.left), right: Math.min(b.right, s.right), top: Math.max(b.top, s.top), bottom: Math.min(b.bottom, s.bottom) };
+      if (b.right - b.left < 1 || b.bottom - b.top < 1) continue;
+    }
+    things.push({ el, b, name: name(el), marker });
+    if (b.left < -0.5 || b.right > W + 0.5 || b.top < -0.5 || b.bottom > H + 0.5) out.push(`${name(el)} runs off the screen (${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)} on ${W}x${H})`);
+    const cs = getComputedStyle(el);
+    if (isText || el.tagName === 'INPUT') {
+      if ((cs.overflowX !== 'visible' || el.tagName === 'INPUT') && el.scrollWidth > el.clientWidth + 1) out.push(`${name(el)} is cut short (${el.scrollWidth} px of text in ${el.clientWidth} px)`);
+      if (cs.overflowY !== 'visible' && el.tagName !== 'INPUT' && el.scrollHeight > el.clientHeight + 1) out.push(`${name(el)} is cut off at the bottom (${el.scrollHeight} px of text in ${el.clientHeight} px)`);
+      const size = parseFloat(cs.fontSize);
+      if (size < MIN_TEXT - 0.01) out.push(`${name(el)} is ${size.toFixed(1)} px, under the ${MIN_TEXT} px minimum`);
+      const fg = over(rgba(cs.color), ground(el)), bg = ground(el), a = lum(fg), c = lum(bg), ratio = (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
+      if (ratio < MIN_CONTRAST) out.push(`${name(el)} has contrast ${ratio.toFixed(1)} to 1, under ${MIN_CONTRAST}`);
+      if (el.tagName === 'INPUT' && el.placeholder) {
+        const pc = lum(over(rgba(getComputedStyle(el, '::placeholder').color), bg)), pr = (Math.max(pc, c) + 0.05) / (Math.min(pc, c) + 0.05);
+        if (pr < MIN_CONTRAST) out.push(`the hint in ${name(el)} has contrast ${pr.toFixed(1)} to 1, under ${MIN_CONTRAST}`);
+      }
+    }
+  }
+  // everything a finger presses
+  for (const el of scope.querySelectorAll('button, input, [data-do], [data-hold], [data-end]')) {
+    if (!shown(el)) continue;
+    const t = el.closest('label') || el, b = t.getBoundingClientRect();
+    if (b.width < MIN_TAP - 0.5 || b.height < MIN_TAP - 0.5) out.push(`${name(t)} is ${Math.round(b.width)} by ${Math.round(b.height)} px to press, under ${MIN_TAP}`);
+  }
+  const hit = (a, b, slack = 1) => a.left < b.right - slack && b.left < a.right - slack && a.top < b.bottom - slack && b.top < a.bottom - slack;
+  for (let i = 0; i < things.length; i++) for (let j = i + 1; j < things.length; j++) {
+    const a = things[i], b = things[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (a.marker && b.marker) continue; // two people who agree stand on the same spot; their names must still be apart
+    if (hit(a.b, b.b)) out.push(`${a.name} and ${b.name} overlap`);
+  }
+  // the needle against everything on the dial that carries words; each name's line against other names
+  const dial = scope.querySelector('[data-dial]'), needle = dial && scope.querySelector('[data-needle]');
+  if (dial && shown(dial)) {
+    if (needle && shown(needle)) {
+      const g = window.__tz.geometry(), deg = parseFloat((needle.style.transform.match(/rotate\(([-\d.]+)deg\)/) || [0, 0])[1]) * Math.PI / 180;
+      const len = needle.offsetHeight, half = needle.offsetWidth / 2 + 1, tip = { x: g.cx + Math.sin(deg) * len, y: g.cy - Math.cos(deg) * len };
+      const far = (px, py) => { const vx = tip.x - g.cx, vy = tip.y - g.cy, t = Math.max(0, Math.min(1, ((px - g.cx) * vx + (py - g.cy) * vy) / (vx * vx + vy * vy))); return Math.hypot(px - g.cx - vx * t, py - g.cy - vy * t); };
+      for (const t of things) {
+        if (!dial.contains(t.el) || t.marker) continue;
+        const cx = (t.b.left + t.b.right) / 2, cy = (t.b.top + t.b.bottom) / 2, rad = Math.min(t.b.right - t.b.left, t.b.bottom - t.b.top) / 2;
+        if (far(cx, cy) < rad * 0.8 + half) out.push(`the needle crosses ${t.name}`);
+      }
+    }
+    const d = dial.getBoundingClientRect();
+    for (const line of dial.querySelectorAll('.stems line')) {
+      if (getComputedStyle(line).display === 'none') continue;
+      const x1 = +line.getAttribute('x1') + d.left, y1 = +line.getAttribute('y1') + d.top, x2 = +line.getAttribute('x2') + d.left, y2 = +line.getAttribute('y2') + d.top;
+      for (const t of things) {
+        if (!t.el.classList.contains('plate')) continue;
+        for (let k = 0; k <= 20; k++) {
+          const x = x1 + (x2 - x1) * k / 20, y = y1 + (y2 - y1) * k / 20;
+          if (x > t.b.left + 2 && x < t.b.right - 2 && y > t.b.top + 2 && y < t.b.bottom - 3) { out.push(`a name's line runs through ${t.name}`); break; }
+        }
+      }
+    }
+  }
+  return [...new Set(out)];
 }

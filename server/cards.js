@@ -16,9 +16,10 @@ function readDeck(url) {
   return out;
 }
 
-export function loadCards() {
+// folder: where party.txt and after-hours.txt live. The game's own decks are in cards/.
+export function loadCards(folder = new URL('../cards/', import.meta.url)) {
   return {
-    party: readDeck(new URL('../cards/party.txt', import.meta.url)),
-    afterHours: readDeck(new URL('../cards/after-hours.txt', import.meta.url)),
+    party: readDeck(new URL('party.txt', folder)),
+    afterHours: readDeck(new URL('after-hours.txt', folder)),
   };
 }

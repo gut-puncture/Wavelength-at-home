@@ -1,12 +1,12 @@
 // The one command: serves the pages, runs the room, prints the join link and QR code.
-//   npm start            (options: --port 3210  --no-open  --new  --data <folder>)
+//   npm start            (options: --port 3210  --no-open  --new  --data <folder>  --cards <folder>)
 import http from 'node:http';
 import os from 'node:os';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
@@ -24,7 +24,7 @@ const STALE_MS = 6 * 60 * 60 * 1000; // a saved game older than this is last nig
 let port = Number(opt('port', process.env.PORT || 3210));
 const fixedPort = argv.includes('--port');
 
-const cards = loadCards();
+const cards = flag('cards') ? loadCards(pathToFileURL(path.resolve(opt('cards', '')) + path.sep)) : loadCards(); // --cards <folder>: another pair of decks (the layout check uses the longest cards)
 const ctx = () => ({ now: Date.now(), rand: Math.random, cards });
 
 // ---------- the room, kept on disk so a restart picks up at the same point ----------
@@ -126,6 +126,8 @@ const server = http.createServer((req, res) => {
       return res.end(body);
     }
     let file, look = '';
+    if (p === '/specimen') { p = `/look/${DEFAULT_LOOK}/specimen.html`; look = DEFAULT_LOOK; }            // every component, every state
+    else if (p === '/specimen/frame') { p = `/look/${DEFAULT_LOOK}/frame.html`; look = DEFAULT_LOOK; } // one of them, drawn by the real look
     if (p === '/' || p === '/screen') {
       file = path.join(ROOT, 'client', 'index.html');
       // the page is written for one look: the one asked for with ?look=, if that folder exists, else the default
