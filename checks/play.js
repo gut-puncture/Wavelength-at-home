@@ -1,5 +1,5 @@
 // npm run play            the full robot run: scoring check, the case walk-through, then 20 full games
-// npm run play -- --quick the scoring check and the case walk-through only (one full game)
+// npm run play -- --quick the scoring check, the case walk-through (one full game) and the layout check only
 // Options: --sessions N   --seed N   --keep (leave failure screenshots in checks/out)
 //
 // Real server, real pages in headless Chrome, real touches. It fails on a stuck state, an
@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Server, Phone, launch, sleep, until, rng, SIZES, ROOT } from './lib.js';
 import { golden } from './golden.js';
+import { layoutCheck, PHONE_SIZES, SCREEN_SIZES } from './layout.js';
 
 const argv = process.argv.slice(2);
 const QUICK = argv.includes('--quick');
@@ -671,6 +672,11 @@ try {
     for (const c of s.cases) report.push('   ok  ' + c);
   }, (e) => { failed += 1; report.push('case walk-through: FAILED' + e.message); });
   await Promise.all([goldenRun, cases]);
+  // every main screen at every size, with the longest names and cards: nothing off the screen, cut short or overlapping
+  await layoutCheck(browser, 4600 + (process.pid % 300)).then((r) => {
+    if (r.faults.length) { failed += 1; report.push(`layout check: FAILED, ${r.faults.length} faults\n   ` + r.faults.slice(0, 40).join('\n   ')); }
+    else report.push(`layout check: passed, ${r.stops} screens of a game of 12 and a game of 3, ${r.looks} looks at ${PHONE_SIZES.map((x) => x.join('x')).join(', ')} and ${SCREEN_SIZES.map((x) => x.join('x')).join(', ')}`);
+  }, (e) => { failed += 1; report.push('layout check: FAILED\n' + e.message); });
   if (!QUICK && !failed) {
     const queue = Array.from({ length: SESSIONS }, (_, i) => ({ i, size: GROUP_SIZES[i % GROUP_SIZES.length] }));
     let stuck = 0, errors = 0;

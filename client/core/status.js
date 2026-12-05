@@ -42,8 +42,8 @@ export function describe(view, app) {
 
   if (view.phase === 'lobby') {
     const n = view.players.filter((p) => p.online).length;
-    if (screen) return { text: n ? 'Scan the code to join. Start from any phone.' : 'Scan the code with your phone to join.', waiting: true };
-    if (can.start) return { text: n >= 4 ? 'Everyone here? Tap Start. Tap a name to move them to the other team.' : 'Everyone here? Tap Start. With 2 or 3 you all play together.', waiting: false };
+    if (screen) return { text: n >= 2 ? 'Everyone in? Tap Start on any phone.' : 'Scan the code with your phone to join.', waiting: true };
+    if (can.start) return { text: n >= 4 ? 'Everyone here? Tap Start. Tap a name to switch their team.' : 'Everyone here? Tap Start. Two or three play as one team.', waiting: false };
     if (view.startBlock === 'need_players') return { text: 'Waiting for one more person to join.', waiting: true };
     const t = view.startBlock === 'team_small_A' ? 'A' : 'B';
     return { text: `${teamName(view, t)} needs 2 people. Tap a name to move them over.`, waiting: false };
@@ -51,7 +51,7 @@ export function describe(view, app) {
 
   if (view.phase === 'over') {
     if (screen) return { text: 'Tap Play again on any phone.', waiting: true };
-    return can.again ? { text: 'Tap Play again for another game.', waiting: false }
+    return can.again ? { text: 'Same teams, other team first.', waiting: false }
       : { text: 'Waiting for one more person to come back.', waiting: true };
   }
 
@@ -62,7 +62,7 @@ export function describe(view, app) {
     if (you && you.role === 'giver') {
       if (can.skip_turn) return { text: 'Nobody on your team is here to guess. Wait for them, or skip this turn.', waiting: false };
       if (!can.clue_given) return { text: 'Your teammates’ phones are away. Waiting for one of them to come back.', waiting: true };
-      return { text: 'Your turn. Only you can see the target. Say one clue out loud that points at it, then tap the button.', waiting: false };
+      return { text: 'Only you see the flower. Say one clue out loud that points at the line in its middle.', waiting: false };
     }
     if (can.pass) return { text: `${giver ? nameOf(view, giver) + '’s phone is away' : 'Nobody on that team is here'}. Tap Pass to move the turn on.`, waiting: false };
     if (giverGone) return { text: `${late}${giver ? nameOf(view, giver) + '’s phone is away' : 'Nobody on that team is here'}. Their team can pass the turn on.`, waiting: true };
@@ -73,9 +73,9 @@ export function describe(view, app) {
     if (can.skip_turn) return { text: 'Nobody is here to guess. Tap Skip this turn.', waiting: false };
     const holders = view.hold ? view.hold.by.map(who).join(' and ') : '';
     if (you && you.role === 'guesser') {
-      if (view.hold) return { text: view.hold.by.includes(you.id) ? 'Keep holding to lock the guess. Anyone moving their marker stops it.' : `${holders} is locking the guess. Move your marker to stop it.`, waiting: false };
-      if (!(you.id in r.markers)) return { text: `Where does ${who(giver)}’s clue point? Drag on the dial to place your marker.`, waiting: false };
-      return { text: 'Argue it out. When the needle sits right, anyone presses and holds Lock.', waiting: false };
+      if (view.hold) return { text: view.hold.by.includes(you.id) ? 'Keep holding. Anyone moving their marker stops it.' : `${holders} is locking the guess. Move your marker to stop it.`, waiting: false };
+      if (!(you.id in r.markers)) return { text: `Drag on the dial: where does ${who(giver)}’s clue point?`, waiting: false };
+      return { text: 'Drag your marker and argue. Happy with the needle? Anyone holds the button.', waiting: false };
     }
     const guessTeam = view.mode === 'teams' ? teamName(view, r.team) : 'everyone else';
     if (view.hold) return { text: `${holders} is locking the guess…`, waiting: true };
@@ -88,8 +88,8 @@ export function describe(view, app) {
     const bets = teamName(view, otherTeam(r.team));
     if (you && you.role === 'bettor') {
       if (view.hold) return { text: view.hold.by.includes(you.id) ? 'Keep holding to lock the bet.' : `${view.hold.by.map(who).join(' and ')} is locking the bet. Tap the other side to stop it.`, waiting: false };
-      if (!r.bet) return { text: 'Their guess is locked. Is the real target left or right of their needle? Tap one.', waiting: false };
-      return { text: `Your team says ${r.bet.side}. Change it, or press and hold Lock.`, waiting: false };
+      if (!r.bet) return { text: 'Is the real target left or right of their needle? Pick a side for your team.', waiting: false };
+      return { text: `Your team says ${r.bet.side}. Anyone can change it, or hold the button to lock it.`, waiting: false };
     }
     if (can.reveal_now) return { text: `${bets} is taking too long. Tap Reveal to go on without their bet.`, waiting: false };
     return { text: `${late}Guess locked. Waiting for ${bets} to bet left or right.`, waiting: true };

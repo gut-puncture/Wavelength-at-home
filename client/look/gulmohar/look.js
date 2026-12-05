@@ -1,6 +1,6 @@
 // The gulmohar look. Draws app.view; holds no game rules. Hooks: docs/PROJECT.md.
 import { attachDrag, attachHold, pointAt } from '/core/dial.js';
-import { describe, goalLine, overLines, JOIN_ERRORS } from '/core/status.js';
+import { describe, goalLine, ratingFor, JOIN_ERRORS } from '/core/status.js';
 import { BANDS, DIAL_MAX } from '/shared/config.js';
 
 const ARROW_L = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7M7 12h13"/></svg>';
@@ -9,18 +9,19 @@ const ARROW_R = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const TEMPLATE = `
 <header class="bar" data-bar hidden>
   <div class="side" data-side-of="A"><span class="tn" data-team-name="A"></span><b class="num" data-score="A">0</b></div>
-  <span class="goal" data-goal></span>
+  <i class="vs" data-vs>:</i>
   <div class="side" data-side-of="B"><b class="num" data-score="B">0</b><span class="tn" data-team-name="B"></span></div>
-  <div class="solo" data-total-wrap hidden><b class="num" data-total>0</b><span class="tn">points</span></div>
+  <div class="solo" data-total-wrap hidden><span class="tn" data-goal></span><span class="tot"><span class="tn" data-total-label>Score</span><b class="num" data-total>0</b></span></div>
 </header>
 <h1 class="brand" data-brand></h1>
+<svg class="tree" data-tree aria-hidden="true"></svg>
 <p class="now" data-now aria-live="polite"></p>
 
 <section data-s="join" hidden>
   <form class="join" data-join-form>
     <input data-join-name maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Your name" aria-label="Your name">
     <p class="err" data-join-error></p>
-    <button class="btn primary" data-join-go>Join</button>
+    <button class="btn" data-join-go>Join</button>
   </form>
 </section>
 
@@ -28,16 +29,15 @@ const TEMPLATE = `
   <div class="lobby">
     <div class="roster" data-roster></div>
     <div class="tools" data-lobby-tools>
-      <button class="btn ghost" data-do="shuffle">Shuffle teams</button>
-      <label class="switch"><input type="checkbox" data-after><i></i><span>After-hours cards (18+)</span></label>
+      <button class="link" data-do="shuffle">Shuffle teams</button>
+      <label class="switch"><input type="checkbox" data-after><span>After-hours cards for everyone (18+)</span></label>
     </div>
+    <button class="btn" data-do="start" data-keep>Start</button>
     <div class="invite"><div class="qr"><img data-qr alt="QR code to join the game"></div><p><span data-invite-how></span><b data-url></b></p></div>
   </div>
-  <button class="btn primary" data-do="start" data-keep>Start</button>
 </section>
 
 <section data-s="play" hidden>
-  <div class="result top" data-result hidden></div>
   <div class="dial" data-dial>
     <svg class="under" data-under aria-hidden="true"></svg>
     <svg class="lock" data-lock aria-hidden="true"><path class="tint" data-bet-fill/><path class="side" data-bet-arc="left"/><path class="side" data-bet-arc="right"/><path class="close" data-lock-arc="left" pathLength="1"/><path class="close" data-lock-arc="right" pathLength="1"/></svg>
@@ -48,32 +48,33 @@ const TEMPLATE = `
     <div data-plates></div>
     <span class="plate probe" aria-hidden="true">Ag</span>
   </div>
-  <div class="ends"><span class="end l" data-card-left></span><div class="result mid" data-result-mid hidden></div><span class="end r" data-card-right></span></div>
+  <p class="cap" data-cap></p>
+  <div class="ends"><span class="end l" data-card-left></span><span class="end r" data-card-right></span></div>
   <div class="actions" data-actions>
-    <div class="row2"><button class="btn ghost" data-do="swap_card">Swap card</button><button class="btn ghost" data-do="skip_me">Skip me</button></div>
-    <button class="btn primary" data-do="clue_given">I’ve said my clue</button>
-    <button class="btn primary" data-do="skip_turn">Skip this turn</button>
-    <button class="btn primary" data-do="pass">Pass to the next person</button>
+    <div class="alts"><button class="link" data-do="swap_card">Swap this card</button><button class="link" data-do="skip_me">Skip my turn</button></div>
+    <button class="btn" data-do="clue_given">I’ve said my clue</button>
+    <button class="btn" data-do="skip_turn">Skip this turn</button>
+    <button class="btn" data-do="pass">Pass to the next person</button>
     <div class="lockrow">
-      <button class="btn ghost pick" data-do="pick" data-side="left" data-keep hidden>${ARROW_L}Left</button>
-      <button class="btn primary hold" data-hold hidden><i class="fill"></i><span data-hold-text>Hold to lock</span></button>
-      <button class="btn ghost pick" data-do="pick" data-side="right" data-keep hidden>Right${ARROW_R}</button>
+      <button class="btn pick" data-do="pick" data-side="left" data-keep hidden>${ARROW_L}Left</button>
+      <button class="btn hold" data-hold hidden><span data-hold-text>Hold to lock</span><i class="sweep" data-sweep></i></button>
+      <button class="btn pick" data-do="pick" data-side="right" data-keep hidden>Right${ARROW_R}</button>
     </div>
-    <button class="btn primary" data-do="reveal_now">Reveal without their bet</button>
-    <button class="btn primary" data-do="next">Next</button>
+    <button class="btn" data-do="reveal_now">Reveal without their bet</button>
+    <button class="btn" data-do="next">Next</button>
   </div>
 </section>
 
 <section data-s="over" hidden>
   <div class="over" data-over></div>
   <div class="actions">
-    <button class="btn primary" data-do="again">Play again</button>
-    <button class="btn ghost" data-do="to_lobby">Change teams</button>
+    <button class="btn" data-do="again">Play again</button>
+    <button class="link" data-do="to_lobby">Change teams</button>
   </div>
 </section>
 
-<button class="quiet" data-end hidden><i class="fill"></i><span>Hold to end game</span></button>
-<button class="btn ghost sound" data-sound hidden>Turn sound on</button>
+<button class="link quiet" data-end hidden><span>Hold to end game</span><i class="fill"></i></button>
+<button class="link sound" data-sound hidden>Turn sound on</button>
 <div class="overlay" data-endhold hidden><p data-endhold-text></p><i class="fill"></i></div>
 <div class="overlay" data-conn hidden><p data-conn-text></p></div>
 `;
@@ -86,6 +87,44 @@ function arc(g, from, to, radius = g.r) {
   const a = pointAt(Math.max(0, from), g, radius), b = pointAt(Math.min(DIAL_MAX, to), g, radius);
   return `M${f1(a.x)} ${f1(a.y)}A${f1(radius)} ${f1(radius)} 0 0 1 ${f1(b.x)} ${f1(b.y)}`;
 }
+// One petal: a slice from the centre whose tip swells a little past the dial's edge.
+function petal(g, from, to, r0, r1, swell) {
+  from = Math.max(0, from); to = Math.min(DIAL_MAX, to);
+  const a = pointAt(from, g, r1), b = pointAt(to, g, r1), c = pointAt(to, g, r0), d = pointAt(from, g, r0), m = pointAt((from + to) / 2, g, r1 + swell * 2);
+  return `M${f1(d.x)} ${f1(d.y)}L${f1(a.x)} ${f1(a.y)}Q${f1(m.x)} ${f1(m.y)} ${f1(b.x)} ${f1(b.y)}L${f1(c.x)} ${f1(c.y)}Z`;
+}
+// The crown of the tree: 21 fronds from the centre, each a rib with paired leaflets. A frond every 5 on the dial.
+function crown(g) {
+  const N = 20;
+  let ribs = '', leaves = '';
+  for (let i = 0; i <= N; i++) {
+    const v = (i * DIAL_MAX) / N, a = Math.PI * (1 - v / DIAL_MAX), ux = Math.cos(a), uy = -Math.sin(a), tx = -uy, ty = ux;
+    const p0 = pointAt(v, g, g.r * 0.2), p1 = pointAt(v, g, g.r * 0.985);
+    ribs += `M${f1(p0.x)} ${f1(p0.y)}L${f1(p1.x)} ${f1(p1.y)}`;
+    for (let k = 0; k < 8; k++) {
+      const rho = g.r * (0.27 + k * 0.095), len = rho * (Math.PI / N) * 0.5, wid = len * 0.36;
+      for (const s of [-1, 1]) {
+        let dx = ux * 0.5 + s * tx, dy = uy * 0.5 + s * ty; const n = Math.hypot(dx, dy); dx /= n; dy /= n;
+        const bx = g.cx + ux * rho, by = g.cy + uy * rho, ex = bx + dx * len, ey = by + dy * len;
+        if (ey > g.cy - 1 || by > g.cy - 1) continue; // nothing grows below the ground line
+        const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        leaves += `M${f1(bx)} ${f1(by)}A${f1(len / 2)} ${f1(wid)} ${f1(deg)} 1 1 ${f1(ex)} ${f1(ey)}A${f1(len / 2)} ${f1(wid)} ${f1(deg)} 1 1 ${f1(bx)} ${f1(by)}Z`;
+      }
+    }
+  }
+  return `<path class="leaves" d="${leaves}"/><path class="ribs" d="${ribs}"/>`;
+}
+// The answer: five petals from the centre, the pale one in the middle, a line through it at the exact spot.
+function flower(g, target, swellMax, open) {
+  let s = `<g class="target${open ? ' open' : ''}" data-target>`;
+  for (const b of bands(target)) {
+    const chord = ((Math.min(DIAL_MAX, b.to) - Math.max(0, b.from)) / DIAL_MAX) * Math.PI * g.r;
+    s += `<path class="band p${b.pts}" d="${petal(g, b.from, b.to, g.r * 0.06, g.r, Math.min(chord * 0.3, swellMax))}"/>`;
+  }
+  const a = pointAt(target, g, g.r * 0.3), b = pointAt(target, g, g.r * 1.0);
+  return s + `<line class="exact" x1="${f1(a.x)}" y1="${f1(a.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}"/></g>`;
+}
+const ground = (g) => `<line class="baseline" x1="${f1(g.cx - g.r)}" y1="${f1(g.cy)}" x2="${f1(g.cx + g.r)}" y2="${f1(g.cy)}"/>`;
 function wedge(g, from, to, r0, r1) {
   from = Math.max(0, from); to = Math.min(DIAL_MAX, to);
   const a = pointAt(from, g, r1), b = pointAt(to, g, r1), c = pointAt(to, g, r0), d = pointAt(from, g, r0);
@@ -109,16 +148,15 @@ export function mount(root, app) {
   const $$ = (sel) => [...root.querySelectorAll(sel)];
   const el = {
     now: $('[data-now]'), dial: $('[data-dial]'), under: $('[data-under]'), needle: $('[data-needle]'), lock: $('[data-lock]'),
-    markers: $('[data-markers]'), plates: $('[data-plates]'), stems: $('[data-stems]'), hold: $('[data-hold]'), end: $('[data-end]'),
+    cap: $('[data-cap]'), sweep: $('[data-sweep]'), markers: $('[data-markers]'), plates: $('[data-plates]'), stems: $('[data-stems]'), hold: $('[data-hold]'), end: $('[data-end]'),
     roster: $('[data-roster]'), conn: $('[data-conn]'), endhold: $('[data-endhold]'), joinErr: $('[data-join-error]'),
     joinName: $('[data-join-name]'), after: $('[data-after]'), probe: $('.probe'), betFill: $('[data-bet-fill]'),
     lockArcs: { left: $('[data-lock-arc="left"]'), right: $('[data-lock-arc="right"]') },
     betArcs: { left: $('[data-bet-arc="left"]'), right: $('[data-bet-arc="right"]') },
-    result: $('[data-result]'), resultMid: $('[data-result-mid]'),
   };
   const sections = Object.fromEntries($$('[data-s]').map((s) => [s.dataset.s, s]));
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-  let W = 0, H = 0, M = null, G = null, sizeKey = '', rosterKey = '', underKey = '', lockKey = '', holdKey = 0, bloom = false, targetShown = false, resultKey = '';
+  let W = 0, H = 0, M = null, G = null, sizeKey = '', rosterKey = '', underKey = '', lockKey = '', holdKey = 0, bloom = false, targetShown = false, capKey = '', overKey = '';
   const markerEls = new Map(); // player id -> { dot, plate, stem, w, seat }
   let more = null;             // the "+N" plate, made when first needed
 
@@ -134,7 +172,7 @@ export function mount(root, app) {
     const n = guessers(), clue = !!app.view && app.view.phase === 'clue';
     const u = innerHeight / 100, plateH = el.probe.offsetHeight;
     if (!screen) { // as tall as the dome and its flags need; shorter only when the phone is
-      const rows = Math.min(6, n), basis = f1(18 + 4 + rows * (plateH + 3) + (w - 2 * 26) / 2 + 16) + 'px';
+      const rows = Math.min(innerHeight < 620 ? 3 : 6, n), basis = f1(22 + 4 + rows * (plateH + 3) + (w - 2 * 20) / 2 + 15) + 'px';
       if (el.dial.style.flexBasis !== basis) el.dial.style.flexBasis = basis;
     }
     const h = el.dial.clientHeight;
@@ -143,8 +181,8 @@ export function mount(root, app) {
     if (key === sizeKey && !force) return;
     sizeKey = key; underKey = ''; lockKey = '';
     M = screen
-      ? { dot: 1.5 * u, mine: 1.5 * u, clear: 2.3 * u, inset: 10 * u, base: 2.2 * u, edge: 2 * u, rows: Math.min(4, Math.max(2, Math.ceil(n / 2) + 1)), plateH, rowH: plateH + 0.4 * u, tick: 1.6 * u }
-      : { dot: 9, mine: 13, clear: 18, inset: 26, base: 16, edge: 8, rows: Math.min(6, n), plateH, rowH: plateH + 3, tick: 9 };
+      ? { dot: 1.5 * u, mine: 1.5 * u, clear: 3.2 * u, inset: 5 * u, base: 2.2 * u, edge: 1 * u, rows: Math.min(4, Math.max(2, Math.ceil(n / 2) + 1)), plateH, rowH: plateH + 0.4 * u }
+      : { dot: 9, mine: 12, clear: 22, inset: 20, base: 15, edge: 8, rows: Math.min(innerHeight < 620 ? 3 : 6, n), plateH, rowH: plateH + 3 };
     M.sky = M.clear + 4 + M.rows * M.rowH;
     const hh = h;
     W = w; H = hh;
@@ -166,7 +204,7 @@ export function mount(root, app) {
   const canDrag = () => !!(app.view && app.view.phase === 'guess' && app.view.you && app.view.you.role === 'guesser');
   attachDrag(el.dial, { geometry: app.geometry, enabled: canDrag, onValue: (v) => app.moveMarker(v) });
   new ResizeObserver(() => measure()).observe(el.dial);
-  if (document.fonts) document.fonts.ready.then(() => measure(true));
+  if (document.fonts) { document.fonts.ready.then(() => measure(true)); document.fonts.addEventListener('loadingdone', () => measure(true)); }
 
   // ----- track, ticks, and the target -----
   function drawUnder() {
@@ -176,20 +214,8 @@ export function mount(root, app) {
     if (key === underKey) return;
     underKey = key;
     const g = G;
-    let s = '';
-    if (target !== undefined) {
-      const r0 = g.r * 0.1, r1 = g.r;
-      s += `<g class="target${bloom ? ' open' : ''}" data-target>`;
-      for (const b of bands(target)) s += `<path class="band p${b.pts}" d="${wedge(g, b.from, b.to, r0, r1)}"/>`;
-      const a = pointAt(target, g, g.r * 0.3), b = pointAt(target, g, g.r * 0.94);
-      s += `<line class="exact" x1="${f1(a.x)}" y1="${f1(a.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}"/></g>`;
-    }
-    s += `<line class="baseline" x1="${f1(g.cx - g.r)}" y1="${f1(g.cy)}" x2="${f1(g.cx + g.r)}" y2="${f1(g.cy)}"/>`;
-    for (let v = 50; v < DIAL_MAX; v += 50) {
-      const major = v % 100 === 0, a = pointAt(v, g, g.r - M.tick * 0.5), b = pointAt(v, g, g.r - M.tick * (major ? 1.9 : 1.2));
-      s += `<line class="tick${major ? ' major' : ''}" x1="${f1(a.x)}" y1="${f1(a.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}"/>`;
-    }
-    s += `<path class="rim" d="${arc(g, 0, DIAL_MAX)}"/>`;
+    let s = ground(g) + crown(g);
+    if (target !== undefined) s += flower(g, target, M.clear - M.dot - 3, bloom);
     bloom = false; targetShown = target !== undefined;
     el.under.innerHTML = s;
   }
@@ -204,10 +230,7 @@ export function mount(root, app) {
     const clampL = (L, w) => Math.max(m, Math.min(W - m - w, L));
     function options(it, strict) {
       const out = [], w = it.w, left = it.x <= g.cx;
-      // beside the marker, straight out from the centre
-      const ux = (it.x - g.cx) / g.r, uy = (it.y - g.cy) / g.r, d = it.dot + 5 + (w / 2) * Math.abs(ux) + (PH / 2) * Math.abs(uy);
-      const rl = it.x + ux * d - w / 2, rt = it.y + uy * d - PH / 2;
-      if (rl >= m && rl + w <= W - m && rt >= 0 && rt + PH <= g.cy + M.base) out.push({ L: rl, T: rt, radial: true });
+
       for (const L0 of left ? [it.x - w, it.x, it.x - w / 2] : [it.x, it.x - w, it.x - w / 2]) {
         const L = clampL(L0, w), R = L + w;
         let b = dome(L, R) - gap;
@@ -215,8 +238,7 @@ export function mount(root, app) {
         out.push({ L, T: b - PH, sx: Math.max(L, Math.min(R, it.x)) });
       }
       return out.filter((o) => {
-        if (o.radial) { for (const p of placed) if (o.L < p.L + p.w + gap && p.L < o.L + w + gap && o.T < p.T + PH + gap && p.T < o.T + PH + gap) return false; }
-        if (!strict) return !o.radial || true;
+        if (!strict) return true;
         if (covers(o.L, o.L + w, it)) return false;
         for (const p of placed) {
           // my plate across an earlier pole, or my pole through an earlier plate
@@ -226,14 +248,14 @@ export function mount(root, app) {
         return true;
       });
     }
-    const best = (opts) => opts.reduce((a, o) => (!a || (o.radial && !a.radial) || (!a.radial && !o.radial && o.T > a.T + 0.5) ? o : a), null);
+    const best = (opts) => opts.reduce((a, o) => (!a || o.T > a.T + 0.5 ? o : a), null);
     while (rest.size) {
       let pick = null;
       for (const it of order) { if (!rest.has(it)) continue; const o = best(options(it, true)); if (o) { pick = { it, o }; break; } }
-      if (!pick) { const it = order.find((x) => rest.has(x)); pick = { it, o: best(options(it, false).filter((o) => !o.radial)) || options(it, false)[0] }; }
+      if (!pick) { const it = order.find((x) => rest.has(x)); pick = { it, o: best(options(it, false)) }; }
       const { it, o } = pick;
       rest.delete(it);
-      placed.push({ id: it.id, L: o.L, T: o.T, w: it.w, sx: o.sx, x: it.x, y: it.y, dot: it.dot, flag: o.radial ? (it.x <= g.cx ? 'r' : 'l') : o.sx <= o.L + 1 ? 'l' : o.sx >= o.L + it.w - 1 ? 'r' : 'c' });
+      placed.push({ id: it.id, L: o.L, T: o.T, w: it.w, sx: o.sx, x: it.x, y: it.y, dot: it.dot, });
     }
     return placed;
   }
@@ -261,20 +283,29 @@ export function mount(root, app) {
         m = { dot, plate, stem, name, w: plate.offsetWidth, seat: p ? p.seat : 99 };
         markerEls.set(id, m);
       }
-      const pt = pointAt(v, g);
-      m.dot.style.transform = `translate(${f1(pt.x)}px,${f1(pt.y)}px)`;
       m.dot.classList.toggle('closest', id === closest);
       m.plate.classList.toggle('closest', id === closest);
       const label = m.name + (id === closest && app.markers.size > 1 ? ' · closest' : '');
       if (m.plate.textContent !== label) { m.plate.textContent = label; m.w = m.plate.offsetWidth; }
-      list.push({ id, x: pt.x, y: pt.y, w: m.w, seat: m.seat, dot: id === me ? M.mine : M.dot });
+      list.push({ id, v, w: m.w, seat: m.seat, dot: id === me ? M.mine : M.dot, el: m.dot });
     }
-    // markers standing on one spot share one pole
+    // markers on one spot stand in a row towards the centre, so each one stays countable; mine keeps the edge
+    const stood = [], maxK = Math.min(4, Math.floor((g.r * 0.55) / (2.3 * M.dot)));
+    for (const it of list.slice().sort((a, b) => (b.id === me) - (a.id === me) || a.v - b.v || a.seat - b.seat)) {
+      for (let k = 0; ; k++) {
+        const p = pointAt(it.v, g, g.r - k * 2.3 * M.dot);
+        if (k < maxK && stood.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 2.2 * M.dot)) continue;
+        stood.push(p); it.x = p.x; it.y = p.y;
+        it.el.style.transform = `translate(${f1(p.x)}px,${f1(p.y)}px)`;
+        break;
+      }
+    }
+    // markers standing on one spot share one pole, from the highest of them
     list.sort((a, b) => a.x - b.x || a.seat - b.seat);
     for (let i = 0; i < list.length;) {
-      let j = i; while (j + 1 < list.length && list[j + 1].x - list[j].x < M.dot * 0.7) j++;
-      const x = list.slice(i, j + 1).reduce((t, s) => t + s.x, 0) / (j - i + 1);
-      for (let k = i; k <= j; k++) list[k].x = x;
+      let j = i; while (j + 1 < list.length && list[j + 1].x - list[j].x < M.dot * 1.4) j++;
+      const group = list.slice(i, j + 1), x = group.reduce((t, s) => t + s.x, 0) / group.length, y = Math.min(...group.map((s) => s.y));
+      for (const s of group) { s.x = x; s.y = y; }
       i = j + 1;
     }
     const spots = pack(list);
@@ -283,10 +314,9 @@ export function mount(root, app) {
       const m = markerEls.get(s.id), off = s.T < 0;
       if (off) hidden += 1; else if (!top || s.T < top.T) top = s;
       m.plate.style.visibility = off ? 'hidden' : '';
-      m.plate.dataset.flag = s.flag;
       m.plate.style.transform = `translate(${f1(s.L)}px,${f1(Math.max(0, s.T))}px)`;
-      const y1 = s.y - s.dot - 2, y2 = s.T + M.plateH;
-      const show = !off && s.sx !== undefined && y1 - y2 > 4;
+      const y1 = s.y - s.dot, y2 = s.T + M.plateH;
+      const show = !off && y1 - y2 > 2;
       m.stem.style.display = show ? '' : 'none';
       if (show) { m.stem.setAttribute('x1', f1(s.x)); m.stem.setAttribute('y1', f1(y1)); m.stem.setAttribute('x2', f1(s.sx)); m.stem.setAttribute('y2', f1(y2 - 1)); }
     }
@@ -326,7 +356,8 @@ export function mount(root, app) {
       if (!on) p.style.animation = 'none';
       p.classList.toggle('on', on);
     }
-    el.betFill.setAttribute('d', bet && n !== null && view.phase === 'bet' ? wedge(g, bet === 'left' ? 0 : n, bet === 'left' ? n : DIAL_MAX, 0, g.r) : '');
+    // the bet: the side they did not pick goes dark
+    el.betFill.setAttribute('d', bet && n !== null && view.phase === 'bet' ? wedge(g, bet === 'left' ? n : 0, bet === 'left' ? DIAL_MAX : n, 0, g.r + 2) : '');
     holdKey = hold ? hold.startAt : 0;
     el.dial.classList.toggle('locked', r.guess !== null);
   }
@@ -390,11 +421,11 @@ export function mount(root, app) {
     rosterKey = key;
     const person = (p) => {
       const cls = (p.id === me ? ' me' : '') + (p.online ? '' : ' away');
-      const label = `<span class="nm">${esc(p.name)}</span>${p.online ? '' : '<em>away</em>'}`;
+      const label = `<i class="pd"></i><span class="nm">${esc(p.name)}</span>${p.online ? '' : '<em>away</em>'}`;
       if (noSeat) return `<li class="who${cls}">${label}</li>`;
       const main = teams ? `<button class="who${cls}" data-do="move_player" data-id="${p.id}" data-keep>${label}</button>` : `<span class="who${cls}">${label}</span>`;
-      const remove = p.online ? '' : `<button class="btn ghost small" data-do="remove" data-id="${p.id}" data-keep aria-label="Remove ${esc(p.name)}">Remove</button>`;
-      return `<li>${main}${remove}</li>`;
+      const remove = p.online ? '' : `<button class="link" data-do="remove" data-id="${p.id}" data-keep aria-label="Remove ${esc(p.name)}">Remove</button>`;
+      return `<li${p.online ? '' : ' class="wide"'}>${main}${remove}</li>`;
     };
     if (!teams) {
       el.roster.className = 'roster one';
@@ -412,20 +443,39 @@ export function mount(root, app) {
     if (focused) { const again = $(`[data-team-input="${focused}"]`); if (again) { again.value = typed; again.focus(); } }
   }
 
-  function renderResult(view) {
-    const r = view.round, show = view.phase === 'reveal';
-    el.result.hidden = !show || screen;
-    el.resultMid.hidden = !show || !screen;
-    if (!show) { resultKey = ''; return; }
-    const key = r.seq + '/' + view.rev;
-    const res = r.result, teams = view.mode === 'teams', other = r.team === 'A' ? 'B' : 'A';
-    const d = (side, pts, note) => `<div class="d ${side}"><b class="num">${pts ? '+' + pts : '0'}</b><span>${note}</span></div>`;
-    let h = d(teams ? r.team : 'B', res.points, res.points ? 'the guess' : 'missed');
-    if (r.bet) h += d(other, res.betWon ? 1 : 0, `bet ${r.bet.side}${res.betWon ? '' : ': wrong'}`);
-    if (key === resultKey) return;
-    resultKey = key;
-    el.result.innerHTML = h; el.resultMid.innerHTML = h;
+  // The small line under the dial: what the picture means now, or what the round paid.
+  function capHTML(view) {
+    const r = view.round, teams = view.mode === 'teams';
+    if (view.phase === 'reveal') {
+      const res = r.result, other = r.team === 'A' ? 'B' : 'A';
+      let h = `<span class="won"><i class="sw p${res.points || 0}"></i><b class="num">${res.points ? '+' + res.points : '0'}</b><span>${teams ? esc(view.teams[r.team].name) : res.points ? 'for everyone' : 'missed'}</span></span>`;
+      if (r.bet) h += `<span class="bet">${esc(view.teams[other].name)} bet ${r.bet.side}: ${res.betWon ? '+1' : 'wrong'}</span>`;
+      return h;
+    }
+    if (r.target !== undefined) return '<span class="key"><i class="sw p4"></i>4<i class="sw p3"></i>3<i class="sw p2"></i>2 points. Aim at the line.</span>';
+    if (view.phase === 'guess' && Object.keys(r.markers).length) return 'The needle rests in the middle of the markers';
+    if (view.phase === 'bet') return 'Guess locked';
+    return '';
   }
+  function overHTML(view) {
+    const o = view.over, name = (id) => { const p = view.players.find((q) => q.id === id); return p ? p.name : 'someone'; };
+    let h = view.mode === 'teams' ? `<h2>${o.winner ? esc(view.teams[o.winner].name) + ' wins' : 'A draw'}</h2>`
+      : `<h2>${esc(o.cards ? ratingFor(o.total, o.outOf) : 'No cards played.')}</h2>`;
+    if (o.mindReader) h += `<p>Mind reader: <b>${esc(name(o.mindReader))}</b>, closest most often.</p>`;
+    if (o.early) h += '<p class="minor">Ended early.</p>';
+    return h;
+  }
+  let treeKey = '';
+  function drawTree() {
+    const t = $('[data-tree]'), w = t.clientWidth, h = t.clientHeight;
+    const full = root.dataset.show === 'over'; // the game is over: the whole tree is in flower
+    if (!w || !h || treeKey === w + '/' + h + full) return;
+    treeKey = w + '/' + h + full;
+    const r = Math.max(40, Math.min(w / 2 - 14, h - 16)), g = { cx: w / 2, cy: h - 2, r };
+    t.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    t.innerHTML = ground(g) + crown(g) + (full ? [90, 295, 500, 705, 910] : [655]).map((v) => flower(g, v, 8, false)).join('');
+  }
+  new ResizeObserver(drawTree).observe($('[data-tree]'));
 
   function render() {
     const view = app.view;
@@ -446,16 +496,17 @@ export function mount(root, app) {
 
     const teams = view.mode === 'teams', playing = which === 'play' || which === 'over';
     $('[data-bar]').hidden = !playing;
+    const acting = r && which === 'play' ? (view.phase === 'reveal' ? null : view.phase === 'bet' ? (r.team === 'A' ? 'B' : 'A') : r.team) : null;
     for (const s of $$('[data-side-of]')) {
       const t = s.dataset.sideOf;
       s.hidden = !teams;
       s.classList.toggle('mine', !!you && you.team === t);
-      s.classList.toggle('turn', which === 'play' && !!r && r.team === t);
+      s.classList.toggle('rest', acting ? acting !== t : !!(view.over && view.over.winner && view.over.winner !== t));
     }
     $('[data-total-wrap]').hidden = !(view.mode === 'together' && playing);
     for (const t of ['A', 'B']) { setText($(`[data-team-name="${t}"]`), view.teams[t].name); setText($(`[data-score="${t}"]`), String(view.teams[t].score)); }
     setText($('[data-total]'), String(view.total));
-    setText($('[data-goal]'), which === 'play' ? goalLine(view) : which === 'over' ? 'Final score' : '');
+    setText($('[data-goal]'), which === 'play' ? goalLine(view) : which === 'over' && view.over ? 'out of ' + view.over.outOf : '');
     el.end.hidden = !(can.end_hold || (view.endHold && you && view.endHold.by === you.id));
 
     for (const b of $$('[data-do]')) if (!('keep' in b.dataset)) b.hidden = !can[b.dataset.do];
@@ -478,27 +529,29 @@ export function mount(root, app) {
       setText($('[data-card-left]'), L);
       setText($('[data-card-right]'), R);
       $('.ends').dataset.len = len <= 11 ? 's' : len <= 26 ? 'm' : 'l';
-      renderResult(view);
+      const cap = capHTML(view);
+      if (cap !== capKey) { capKey = cap; el.cap.innerHTML = cap; }
       $('[data-do="next"]').textContent = view.phase === 'reveal' && r.result.final ? 'See the result' : 'Next';
       for (const b of $$('[data-side]')) { b.hidden = !can.pick; b.classList.toggle('on', !!r.bet && r.bet.side === b.dataset.side); }
       const holding = !!(view.hold && you && view.hold.by.includes(you.id));
       el.hold.hidden = !(can.hold || holding);
-      setText($('[data-hold-text]'), view.hold ? 'Locking…' : can.pick ? 'Hold to lock' : view.phase === 'bet' ? 'Hold to lock the bet' : 'Hold to lock the guess');
-      const fill = el.hold.querySelector('.fill');
-      if (view.hold && !el.hold.hidden) {
-        if (fill.dataset.k !== String(view.hold.startAt)) {
-          fill.dataset.k = String(view.hold.startAt);
-          fill.style.animation = 'none'; void fill.offsetWidth;
-          fill.style.animation = `fillx ${view.hold.endAt - view.hold.startAt}ms linear ${Math.min(0, view.hold.startAt - app.serverNow())}ms both`;
-        }
-      } else { fill.style.animation = 'none'; fill.dataset.k = ''; }
+      const label = view.hold ? 'Locking…' : can.pick ? 'Hold to lock' : view.phase === 'bet' ? 'Hold to lock the bet' : 'Hold to lock the guess';
+      setText($('[data-hold-text]'), label);
+      el.sweep.dataset.label = label;
+      const hk = view.hold && !el.hold.hidden ? String(view.hold.startAt) : '';
+      if (hk !== el.sweep.dataset.k) {
+        el.sweep.dataset.k = hk;
+        el.sweep.style.animation = 'none';
+        if (hk) { void el.sweep.offsetWidth; el.sweep.style.animation = `sweep ${view.hold.endAt - view.hold.startAt}ms linear ${Math.min(0, view.hold.startAt - app.serverNow())}ms both`; }
+      }
       $('[data-actions]').classList.toggle('none', !$$('[data-actions] button').some((b) => !b.hidden));
       el.dial.classList.toggle('drag', canDrag());
       measure();
       drawUnder(); drawMarkers();
     }
 
-    if (which === 'over') $('[data-over]').innerHTML = overLines(view).map((l, i) => (i ? `<p>${esc(l)}</p>` : `<h2>${esc(l)}</h2>`)).join('');
+    if (which === 'over') { const h = overHTML(view); if (h !== overKey) { overKey = h; $('[data-over]').innerHTML = h; } }
+    if (which === 'join' || which === 'over') drawTree();
 
     el.endhold.hidden = !view.endHold;
     const endFill = el.end.querySelector('.fill'), ohFill = el.endhold.querySelector('.fill');

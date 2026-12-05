@@ -126,8 +126,6 @@ const server = http.createServer((req, res) => {
       return res.end(body);
     }
     let file, look = '';
-    if (p === '/specimen') { p = `/look/${DEFAULT_LOOK}/specimen.html`; look = DEFAULT_LOOK; }            // every component, every state
-    else if (p === '/specimen/frame') { p = `/look/${DEFAULT_LOOK}/frame.html`; look = DEFAULT_LOOK; } // one of them, drawn by the real look
     if (p === '/' || p === '/screen') {
       file = path.join(ROOT, 'client', 'index.html');
       // the page is written for one look: the one asked for with ?look=, if that folder exists, else the default
