@@ -51,7 +51,7 @@ export function describe(view, app) {
 
   if (view.phase === 'over') {
     if (screen) return { text: 'Tap Play again on any phone.', waiting: true };
-    return can.again ? { text: 'Tap Play again for another round of this.', waiting: false }
+    return can.again ? { text: 'Tap Play again for another game.', waiting: false }
       : { text: 'Waiting for one more person to come back.', waiting: true };
   }
 
