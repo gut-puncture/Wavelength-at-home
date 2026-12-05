@@ -1,0 +1,48 @@
+/* Bloom. The tokens and the reason for each are in docs/DESIGN.md. */
+@import "/look/kit.css";
+@font-face { font-family: "Fraunces"; src: url(/look/bloom/fraunces.woff2) format("woff2"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Figtree"; src: url(/look/bloom/figtree.woff2) format("woff2"); font-weight: 500 700; font-display: block; }
+:root {
+  --haze: #F5EFE4;      /* the white-hot May sky the bare tree stands against: the ground */
+  --bark: #33291F;      /* the trunk and twigs: all text, the branch, the needle, the buttons */
+  --dust: #7A6C5D;      /* bark in haze: text that is only waiting */
+  --bud: #6F8F2F;       /* the green buds before they split: people who have not been proved right yet */
+  --scarlet: #DB2B1C;   /* the petal: the answer, and nothing else */
+  --flame: #F0643A;     /* the same petal in sun: the outer, 2-point petals */
+  --standard: #FFE9A6;  /* the fifth petal, pale and streaked: the bullseye */
+
+  --ground: var(--haze); --ink: var(--bark); --soft: var(--dust); --line: #CFC4B4;
+  --act: var(--bark); --on-act: var(--haze); --act-down: #55473A;
+  --needle: var(--bark); --lock: var(--bark); --lock-w: 9px;
+  --display: "Fraunces", Georgia, serif; --ui: "Figtree", system-ui, sans-serif;
+  --ends-font: 600 23px/1.12 var(--display); --ends-small: 19px;
+  --dot: 16px; --dot-mine: 26px; --needle-w: 3px; --needle-len: 1.07; --hub: 12px;
+  --radius: 14px;
+}
+.branch { fill: none; stroke: var(--bark); stroke-width: 3px; stroke-linecap: round; }
+.marker::before { background: var(--bud); box-shadow: 0 0 0 2px var(--haze); }
+.marker.mine::before { box-shadow: 0 0 0 2px var(--haze), 0 0 0 4.5px var(--bark); }
+.tag { color: var(--bark); background: var(--haze); border-radius: 4px; }
+.leaders line { stroke: var(--dust); }
+.dial.locked .needle { width: 5px; }
+
+.petal path { stroke: var(--haze); stroke-width: 2px; stroke-linejoin: round; }
+.p2 path { fill: var(--flame); } .p3 path { fill: var(--scarlet); } .p4 path { fill: var(--standard); }
+.p4 line { stroke: var(--scarlet); stroke-width: 1.5px; stroke-linecap: round; }
+.petal text { fill: var(--haze); } .p4 text { fill: var(--scarlet); }
+/* the bud nearest the answer opens */
+.marker.closest::before { background: var(--scarlet); box-shadow: 0 0 0 2px var(--haze), 0 0 0 4.5px var(--scarlet); }
+.tag.closest { background: var(--scarlet); color: var(--haze); }
+
+/* the reveal: the petals unfurl from the centre, outer pair first, the pale one last */
+.target.open .petal { transform-origin: var(--cx) var(--cy); animation: unfurl 560ms cubic-bezier(.2, .85, .3, 1.18) both; animation-delay: calc(var(--o) * 130ms); }
+@keyframes unfurl { from { transform: scale(0.08); opacity: 0; } 60% { opacity: 1; } }
+
+#app.screen { --dot: 34px; --dot-mine: 34px; --needle-w: 6px; --hub: 26px; --lock-w: 18px; --tag-size: 26px; --tag-max: 240px; --pts-size: 26px; --ends-font: 600 52px/1.08 var(--display); }
+#app.screen .branch { stroke-width: 6px; }
+#app.screen .petal path { stroke-width: 4px; }
+#app.screen .p4 line { stroke-width: 3px; }
+#app.screen .marker::before { box-shadow: 0 0 0 4px var(--haze); }
+#app.screen .marker.closest::before { box-shadow: 0 0 0 4px var(--haze), 0 0 0 9px var(--scarlet); }
+#app.screen .tag { padding: 0 8px; border-radius: 8px; }
+#app.screen .dial.locked .needle { width: 9px; }

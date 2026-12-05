@@ -1,9 +1,8 @@
 // Starts the page: the game logic (core) plus one look. To try another look: add ?look=<folder name>.
+// The laptop picks the look (the one asked for, or DEFAULT_LOOK in shared/config.js) and writes it into the page.
 import { createApp } from '/core/app.js';
 
-const DEFAULT_LOOK = 'plain';
-const asked = new URLSearchParams(location.search).get('look');
-const look = asked && /^[a-z0-9-]+$/.test(asked) ? asked : DEFAULT_LOOK;
+const look = document.documentElement.dataset.look;
 
 const { mount } = await import(`/look/${look}/look.js`);
 const app = createApp();

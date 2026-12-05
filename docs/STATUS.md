@@ -1,6 +1,10 @@
 # Status
 
-Last rewritten 2026-12-06, at the end of the skeleton phase (phases 1 and 2 of `docs/PROCESS.md`).
+Last rewritten 2026-12-06, at the end of the skeleton phase (phases 1 and 2 of `docs/PROCESS.md`). The look section was added the same day, after phase 3a.
+
+## The look so far
+
+Three directions of the dial screen are built and running: `?look=bloom`, `?look=canopy`, `?look=leaf`. The lead's pick, Canopy, is the default; the reasons, the references and every colour are in `docs/DESIGN.md`. Screenshots of all three are in `.work/shots/directions/`. Shailesh's choice replaces the pick whenever it comes. The other screens are not designed yet. With Canopy as the default, `npm run play -- --quick` passed (scoring check, 20 cases). First load with fonts: 54.9 KB of the 150 KB budget. `npm run perf` has not been re-run with the new look.
 
 ## What works
 
@@ -61,7 +65,7 @@ Speed table (`npm run perf`, same day): all 15 measured rows within budget, 1 no
 
 ## Next
 
-1. The look (phase 3): three finished directions of the dial screen from the gulmohar reference, as folders in `client/look/`, switched with `?look=`. Write `docs/DESIGN.md`. Re-measure download size with fonts and the reveal's smoothness.
+1. The look, phase 3b: derive every other screen and component from the picked direction, each with its one-line reason in `docs/DESIGN.md`. Re-run `npm run perf` (download size with fonts, the reveal's smoothness) and the full robot run.
 2. A fresh reader agent cuts weak cards from both decks.
 3. One GPT read of the code for bugs, and one fresh player through the whole flow at phone size.
 

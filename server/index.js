@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
-import { GAME_NAME, MOVE_RELAY_MS } from '../shared/config.js';
+import { GAME_NAME, DEFAULT_LOOK, MOVE_RELAY_MS } from '../shared/config.js';
 import { loadCards } from './cards.js';
 import * as game from './game.js';
 
@@ -88,21 +88,21 @@ const TYPES = {
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.json']);
 const fileCache = new Map();
-function loadFile(file) {
+function loadFile(file, look = '') {
   let st;
   try { st = statSync(file); } catch { return null; }
   if (!st.isFile()) return null;
-  const hit = fileCache.get(file);
+  const hit = fileCache.get(file + look);
   if (hit && hit.mtime === st.mtimeMs) return hit;
   const ext = path.extname(file);
   let body = readFileSync(file);
-  if (ext === '.html') body = Buffer.from(body.toString('utf8').replaceAll('%GAME_NAME%', GAME_NAME));
+  if (ext === '.html') body = Buffer.from(body.toString('utf8').replaceAll('%GAME_NAME%', GAME_NAME).replaceAll('%LOOK%', look));
   const entry = {
     mtime: st.mtimeMs, body, type: TYPES[ext] || 'application/octet-stream',
     gz: COMPRESS.has(ext) ? gzipSync(body, { level: 9 }) : null,
     etag: '"' + createHash('sha1').update(body).digest('base64url').slice(0, 16) + '"',
   };
-  fileCache.set(file, entry);
+  fileCache.set(file + look, entry);
   return entry;
 }
 function send(req, res, entry) {
@@ -125,12 +125,17 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': TYPES['.svg'], 'Cache-Control': 'no-store', 'Content-Length': body.length });
       return res.end(body);
     }
-    let file;
-    if (p === '/' || p === '/screen') file = path.join(ROOT, 'client', 'index.html');
+    let file, look = '';
+    if (p === '/' || p === '/screen') {
+      file = path.join(ROOT, 'client', 'index.html');
+      // the page is written for one look: the one asked for with ?look=, if that folder exists, else the default
+      const asked = url.searchParams.get('look') || '';
+      look = /^[a-z0-9-]+$/.test(asked) && existsSync(path.join(ROOT, 'client', 'look', asked, 'look.js')) ? asked : DEFAULT_LOOK;
+    }
     else if (p.startsWith('/shared/')) file = path.join(ROOT, p);
     else file = path.join(ROOT, 'client', p);
     const okRoot = file.startsWith(path.join(ROOT, 'client') + path.sep) || file.startsWith(path.join(ROOT, 'shared') + path.sep);
-    const entry = okRoot ? loadFile(file) : null;
+    const entry = okRoot ? loadFile(file, look) : null;
     if (!entry) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     send(req, res, entry);
   } catch (e) {

@@ -1,6 +1,8 @@
 // Every number and name the game is built on. Server and phones both read this file.
 // To rename the game, change GAME_NAME. Nothing else holds the name.
 export const GAME_NAME = 'Thoda Zyada';
+// The look every phone gets (a folder in client/look). Any other can be tried with ?look=<folder>.
+export const DEFAULT_LOOK = 'canopy';
 
 export const DIAL_MAX = 1000;          // the dial runs 0..1000 (shown to people as 0 to 100.0)
 export const TARGET_MIN = 50;          // the hidden target is never closer than this to an end

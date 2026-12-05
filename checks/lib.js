@@ -67,8 +67,8 @@ export const SIZES = [[320, 568], [360, 740], [375, 667], [390, 844], [412, 915]
 
 // ---------- one phone (or the big screen) ----------
 export class Phone {
-  constructor(browser, server, { name = null, size = [390, 844], screen = false, log = () => {} } = {}) {
-    Object.assign(this, { browser, server, name, size, screen, log });
+  constructor(browser, server, { name = null, size = [390, 844], screen = false, look = null, log = () => {} } = {}) {
+    Object.assign(this, { browser, server, name, size, screen, look, log });
     this.errors = [];     // page errors, console errors, failed requests
     this.frames = [];     // every message the laptop sent this phone: { t, text }
     this.sent = [];       // every message this phone sent
@@ -99,7 +99,7 @@ export class Phone {
       ws.on('framesent', (f) => this.sent.push({ t: Date.now(), text: String(f.payload) }));
     });
     this.cdp = await this.context.newCDPSession(page);
-    await page.goto(this.server.url + (this.screen ? '/screen' : '/'));
+    await page.goto(this.server.url + (this.screen ? '/screen' : '/') + (this.look ? '?look=' + this.look : ''));
     await until(() => page.evaluate(() => !!(window.__tz && window.__tz.view)), { what: `${this.label} to get its first view` });
     this.away = false;
   }
