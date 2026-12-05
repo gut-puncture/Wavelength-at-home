@@ -1,4 +1,329 @@
-# placeholder
+# Thoda Zyada: the party deck. One card per line:  left end | right end
+# A card earns its place if both ends are concrete, there is a real middle, and friends would argue.
+# Off limits in every deck: religion, caste, politics.
+
+# --- Shailesh's original 42, kept as he wrote them ---
+Unsexy emoji | Very sexy or flirty emoji
 Total introvert | Total extrovert
+Very healthy meal | Very junk food meal
+Only old classic songs | Only newest trending songs
+Very serious, slow movie | Full masala, over the top movie
+Very safe feeling activity | Very risky feeling activity
+Very easy exam | Very difficult exam
+Very traditional Indian dish | Very international or foreign dish
+Non spicy snack | Very spicy snack
+Very serious person | Total time pass joker
+Private personal diary | Front-page national newspaper headline
+Simple birthday phone call | Full surprise party with decorations and gifts
+Basic dal-chawal meal | Full thali with starters, mains and sweets and drinks
+Free local garden visit | Overseas holiday resort stay
+Very stable job | Very risky job
+Very frugal person | Very spendthrift person
+Very formal conversation | Very informal conversation
+Very confident person | Very under confident person
+Auto-rickshaw ride comfort | Business class flight comfort
+Empty cinema hall | Housefull Friday night show
+Simple two-ingredient dish | Very complex dish with many components
+Tiny roadside stall | Huge supermarket store
+Village bus stand | International airport terminal
+One-room house | Big bungalow with many rooms
+Very slow classical song | Very fast dance track
+One person doing yoga alone in park | Thousands of people running in a city marathon
+Quiet home study room | Stadium during cricket match
+Plain cotton kurta | Heavy bridal lehenga or sherwani
+Plain white wall | Wall covered with photos, art and shelves
+One saree in cupboard | Walk-in wardrobe full of clothes and shoes
+One rupee toffee | Brand new car
+Old basic feature phone | Latest flagship smartphone
+One plant in balcony | Balcony packed with plants like a mini jungle
 Boiled potato | Deep fried pakoda
+Purely liquid food | Completely solid dry snack
+Ice-cold drink from fridge | Boiling hot cup of tea
 Plastic stool | Recliner sofa
+Very dim night bulb | Very bright stadium floodlight
+Cycle rickshaw speed | Express train speed
+Clean-shaven face | Very long full beard
+Simple ballpoint pen | Collection of fancy fountain pens
+Small photo file on phone | Full high-resolution movie file on laptop
+
+# --- Food and drink ---
+Is basically pulao | Is definitely biryani
+Snack | Full meal
+Bad with chai | Perfect with chai
+Worst pizza topping | Best pizza topping
+Shaadi food you skip | Shaadi food you queue twice for
+Fine eaten cold | Must be piping hot
+Breakfast food | Dinner food
+Tastes better at home | Tastes better outside
+Sabzi nobody wants | Sabzi everyone fights over
+Worst biscuit to dunk | Best biscuit to dunk
+Safe on a first date | First-date disaster food
+Sad midnight snack | Legendary midnight snack
+Fruit that is a scam | Fruit worth the effort
+Smells bad, tastes great | Smells great, tastes bad
+Overrated food | Underrated food
+Hospital food | Swimming in ghee
+Hostel mess food | Maa ke haath ka khana
+Happy to share | Touch it and we fight
+Street food for beginners | Street food that needs courage
+Chai person | Coffee person
+Better as leftovers | Ruined as leftovers
+Easy to cook | Just order it
+Eat with your hands | Needs a fork and knife
+Ruined by ketchup | Saved by ketchup
+Guilt-free | Call the gym
+Refreshing drink | Drink that is a punishment
+Worst ice cream flavour | Best ice cream flavour
+Mithai you regift | Mithai you hide from guests
+Tiffin you trade away | Tiffin everyone steals
+Fine to eat in a meeting | Never eat in a meeting
+Leaves you hungry | Needs a nap after
+Best in the rain | Best in the heat
+Comfort food | Showing-off food
+Belongs in a paratha | Should never be in a paratha
+Great on a train | Terrible on a train
+Ruins Maggi | Makes Maggi better
+
+# --- People and habits ---
+Replies in two seconds | Replies in three business days
+Green flag | Red flag
+Forgivable | Unforgivable
+Cute habit | Dealbreaker habit
+Mildly annoying | Block and report
+Believable excuse | Nobody believes this excuse
+Sharma ji ka beta | Family's black sheep
+White lie | Full-on jhooth
+Tell mummy | Mummy must never know
+Normal to do alone | Weird to do alone
+Keeps a secret | Human loudspeaker
+Harmless prank | Friendship-ending prank
+Main character | Background extra
+Uncle-aunty behaviour | Gen Z behaviour
+Normal thing to cry about | Embarrassing thing to cry about
+Low-effort gift | Trying-too-hard gift
+Should be a text | Deserves a phone call
+Fine to be late for | Never be late for this
+Useless talent | Talent that pays the bills
+Sensible fear | Ridiculous fear
+Gossip you sit on | Gossip you forward instantly
+Fine to lend | Never lend this
+Things friends do | Things only best friends do
+Basic adulting | Advanced adulting
+You pretend to like it | You actually like it
+Dies first in a horror film | Survives till the end
+Hand them your unlocked phone | Never hand them your phone
+Chill parent rule | Strict parent rule
+Fine in the family WhatsApp group | Gets you a call from Papa
+Weak comeback | Emotional damage
+Nickname that fades | Nickname for life
+Do it today | Problem for future me
+Jugaad | Proper fix
+Overthinker | Zero thoughts
+Low-maintenance friend | High-maintenance friend
+Fine to ask on day one | Too personal to ask
+Real compliment | Insult dressed as a compliment
+Normal hobby | Hobby that worries your family
+Brave | Stupid
+Good roommate habit | Roommate crime
+Fine to cancel last minute | Never cancel this
+Lazy | Smart shortcut
+Petty | Justified
+Confidence | Overconfidence
+Tell a stranger | Tell only your best friend
+Fine to say no to | Rude to refuse
+Relatable | Unhinged
+Weird flex | Real flex
+Easy to quit | Impossible to quit
+Fine to be bad at | Embarrassing to be bad at
+Can fake it | Cannot fake it
+Small talk | 3 am conversation
+Fine to joke about | Too soon
+
+# --- Shaadi, family and relatives ---
+Fills the dance floor | Clears the dance floor
+Looks good on a biodata | Never put it on a biodata
+Love marriage energy | Arranged marriage energy
+Relative you dodge | Relative you look for
+Fine question from a relative | Question that ruins dinner
+Deserves a 101 rupee lifafa | Deserves a gold coin
+Classy at a wedding | Too much at a wedding
+Papa can fix it | Call a professional
+Home remedy that works | Home remedy that is a myth
+Guest who gets steel glasses | Guest who gets the good crockery
+Not worth a mention | Tell all the neighbours
+Nobody will notice | Log kya kahenge
+Impresses your partner's parents | Ends the rishta
+
+# --- Bollywood, cricket and screens ---
+Flop | Blockbuster
+So bad it is good | Actually good
+Song you skip | Song on repeat
+No expression at all | Full overacting
+Aged like wine | Aged like milk
+Watch with family | Never watch with parents
+Wait for OTT | Must see in a theatre
+One-time watch | Rewatch every year
+Only the beat matters | The lyrics matter
+Lovable hero | Proper villain
+Karaoke disaster | Karaoke banger
+Trashy TV | Classy TV
+Dead meme | Meme forever
+90s kid thing | Gen Z thing
+Fair in gully cricket | Cheating in gully cricket
+Overrated cricketer | Underrated cricketer
+Should have stopped at one | Deserves a sequel
+Cringe dialogue | Iconic dialogue
+Believable movie scene | Physics has left the chat
+Reel you watch once | Reel you send to everyone
+Villain you hate | Villain you root for
+Remake nobody asked for | Remake that worked
+Guilty pleasure | Proudly love it
+Game for kids | Game that ends friendships
+Not a single tear | Whole hall crying
+Better to watch | Better to play
+
+# --- Money, work and college ---
+Waste of money | Worth every rupee
+Buy the cheapest one | Never go cheap on this
+Impulse buy | Researched for three weeks
+Would do it for 100 rupees | Not even for 1 crore
+Better free | Worth paying for
+Easy to bunk | Never bunk this
+Monday feeling | Friday feeling
+Could have been an email | Worth the meeting
+Small CV exaggeration | CV lie that gets you caught
+Dumb startup idea | Genius startup idea
+Job for passion | Job for paisa
+Needs no skill | Needs ten years of practice
+Fine at your desk | HR will call
+Parents hide this job | Parents brag about this job
+Underpaid job | Overpaid job
+Fine to ask the price | Rude to ask the price
+Pay full price quietly | Bargain hard
+Night-before-the-exam topic | Needs the whole semester
+Group project ghost | Group project hero
+Good reason to take leave | Boss will never buy it
+No tip needed | Tip generously
+Never take a loan for this | Worth an EMI
+Everyone's problem | Rich people problem
+Looks expensive, is cheap | Looks cheap, is expensive
+First salary purchase | Retirement purchase
+Phone ka kaam | Laptop ka kaam
+Skill for a CV | Skill for a party
+
+# --- Places and travel ---
+Overrated city | Underrated city
+Tourist trap | Hidden gem
+Pahad person | Beach person
+Plan that dies in the group chat | Plan that actually happens
+Two days is enough | Could live there
+Walkable | Book a cab
+Pack light | Three suitcases
+Fine in the monsoon | Ruined by the monsoon
+Solo trip | Whole-gang trip
+Family trip place | Friends-only trip place
+Good city to be broke in | Need money to enjoy it
+Not worth the queue | Worth the queue
+Better in photos | Better in real life
+Dilli thing | Bombay thing
+
+# --- Everyday life ---
+Chore you do not mind | Chore from hell
+Five-minute job | Whole weekend gone
+Wear it again | Straight to the wash
+Use till it dies | Replace every year
+Best smell | Worst smell
+Soothing sound | Torture sound
+Comfortable | Stylish
+Should come back in fashion | Should stay dead
+Cute animal | Scary animal
+Useless app | Cannot live without it
+Figure it out yourself | Read the manual first
+Fine in pyjamas | Needs proper clothes
+Sensible pet | Risky pet
+Fine to regift | Never regift
+Fine to lose | Disaster to lose
+Chalta hai | Clean freak
+Nobody needs one | Every home has one
+Share the password | Never share the password
+Good ringtone | Arrest-worthy ringtone
+Fine on speaker in public | Earphones, please
+Fix with a restart | Buy a new one
+Not worth leaving bed | Worth waking up at 5 am
+Safe to google | Never google this
+Fine in a lift | Never in a lift
+Sensible vehicle | Midlife crisis vehicle
+Looks easy, is hard | Looks hard, is easy
+Kids love it | Adults love it
+Useless in an emergency | Useful in an emergency
+Throw it out | Keep it, kaam aayega
+Necessity | Luxury
+Just old | Vintage
+Marketed as healthy | Actually healthy
+Better as a kid | Better as an adult
+Thank god it is over | Miss it every day
+
+# --- Silly what-ifs ---
+Useless superpower | Best superpower
+Loses the fight | Wins the fight
+Easy to explain to nani | Impossible to explain to nani
+Scam | Totally legit
+Should be a working day | Deserves a national holiday
+Everyone understands | Needs subtitles
+Aliens would leave | Aliens would be impressed
+Terrible name for a dog | Great name for a dog
+Zombie snack | Survives the zombie apocalypse
+Terrible thing to be famous for | Great thing to be famous for
+Mildly illegal | Go directly to jail
+Embarrassing way to arrive | Cool way to arrive
+Would eat it on a dare | Not for any money
+Terrible last meal | Perfect last meal
+Should be free | Should cost more
+Tattoo you would regret | Good tattoo idea
+Worst thing to find in your pocket | Best thing to find in your pocket
+Worst excuse to leave a party | Best excuse to leave a party
+Normal thing to collect | Creepy thing to collect
+Not a sport | Real sport
+Anyone can do it | Should need a licence
+Humanity's mistake | Peak human achievement
+Chai can fix this | Chai cannot fix this
+First KBC question | Seven crore question
+Tiny inconvenience | Villain origin story
+Worst thing to hear at 3 am | Best thing to hear at 3 am
+Let it burn | Save it from the fire
+Bad thing to be first at | Good thing to be first at
+Not art | Art
+WhatsApp University | Real science
+Feels illegal, is fine | Feels fine, is illegal
+Lost cause | Still some hope
+Cringe gesture | Romantic gesture
+Pure hype | Worth the hype
+
+# --- School and growing up ---
+Teacher's pet | Backbencher
+Stand outside the class | Call your parents to school
+Best period of the day | Worst period of the day
+Would play a tree in the school play | Would play the lead
+Childhood snack that was never good | Childhood snack you still miss
+Toy everyone had | Toy only the rich kid had
+Cartoon that was actually bad | Cartoon that still holds up
+Holiday homework on day one | Holiday homework the night before
+Tastes like childhood | Tastes like adulthood
+
+# --- Phones and the group chat ---
+Keep it in drafts | Fine to post
+Leave on read | Reply right now
+Fine as a voice note | Please just type it
+Belongs on LinkedIn | Belongs in the group chat
+Mute the group | Leave the group
+Normal profile checking | Full CID investigation
+
+# --- Friends ---
+Friend who plans everything | Friend who just shows up
+Pays you back the same day | Baad mein deta hoon
+Helps you shift house | Helps you hide a body
+Reaches on time | Bas nikal raha hoon
+Trust them with the tickets | Trust them with nothing
+Great advice | Terrible advice, said confidently
+First on the dance floor | Holding up the wall
+Orders for the whole table | Kuch bhi chalega

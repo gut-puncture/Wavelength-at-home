@@ -63,7 +63,11 @@ export function countedMarkers(s, now) {
 function drawCard(s, ctx) {
   const pool = s.afterHours ? ctx.cards.party.concat(ctx.cards.afterHours) : ctx.cards.party;
   let fresh = pool.filter((c) => !s.usedCards.includes(c.id));
-  if (!fresh.length) { s.usedCards = []; fresh = pool; } // every card played tonight: start over
+  if (!fresh.length) { // every card has been played tonight: start over, but never deal the card on the table again
+    s.usedCards = [];
+    const onTable = s.round && s.round.card ? s.round.card.id : null;
+    fresh = pool.length > 1 ? pool.filter((c) => c.id !== onTable) : pool;
+  }
   const card = pick(fresh, ctx.rand);
   s.usedCards.push(card.id);
   return { id: card.id, left: card.left, right: card.right };

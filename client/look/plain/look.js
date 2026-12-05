@@ -297,7 +297,7 @@ export function mount(root, app) {
       i.style.animation = 'none'; void i.offsetWidth;
       i.style.animation = `fill ${view.hold.endAt - view.hold.startAt}ms linear ${Math.min(0, view.hold.startAt - app.serverNow())}ms both`;
     }
-    if (!view.hold) holdKey = 0;
+    if (!view.hold && holdKey) { holdKey = 0; el.bar.firstElementChild.style.animation = 'none'; }
 
     if (which === 'over') $('[data-over]').innerHTML = overLines(view).map((l, i) => (i ? `<p>${esc(l)}</p>` : `<h2>${esc(l)}</h2>`)).join('');
 
