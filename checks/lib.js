@@ -323,6 +323,15 @@ export function layoutFaults() {
         const pad = (q.bottom - q.top) * 0.22; // the letters themselves, without the air above and below a line
         lines.push({ el: t.el, name: t.name, b: { left: q.left, right: q.right, top: q.top + pad, bottom: q.bottom - pad } });
       }
+      // a line may end only where a word ends (or after a hyphen, dot, colon or slash), never inside a word
+      const text = n.textContent;
+      if (r.getClientRects().length > 1) for (let i = 1, was = null; i < text.length; i++) {
+        const c = document.createRange(); c.setStart(n, i); c.setEnd(n, i + 1);
+        const q = c.getClientRects()[0];
+        if (!q || q.width < 0.5) continue;
+        if (was && q.top > was.bottom - 2 && /\S/.test(text[i]) && /[^\s\-.:\/]/.test(text[i - 1])) { out.push(`${t.name} breaks inside a word, before "${text.slice(i, i + 6).trim()}"`); break; }
+        was = q;
+      }
     }
   }
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
@@ -344,10 +353,22 @@ export function layoutFaults() {
         if (far(cx, cy) < rad * 0.8 + half) out.push(`the needle crosses ${t.name}`);
       }
     }
-    const d = dial.getBoundingClientRect();
+    const d = dial.getBoundingClientRect(), poles = [];
+    const turn = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     for (const line of dial.querySelectorAll('.stems line')) {
       if (getComputedStyle(line).display === 'none') continue;
       const x1 = +line.getAttribute('x1') + d.left, y1 = +line.getAttribute('y1') + d.top, x2 = +line.getAttribute('x2') + d.left, y2 = +line.getAttribute('y2') + d.top;
+      // a name's line never runs through someone else's marker, and never crosses another name's line
+      for (const t of things) {
+        if (!t.marker) continue;
+        const cx = (t.b.left + t.b.right) / 2, cy = (t.b.top + t.b.bottom) / 2, rad = (t.b.right - t.b.left) / 2;
+        if (Math.hypot(cx - x1, cy - y1) < rad + 3) continue; // its own marker, or one standing on the same spot
+        const vx = x2 - x1, vy = y2 - y1, k = Math.max(0, Math.min(1, ((cx - x1) * vx + (cy - y1) * vy) / (vx * vx + vy * vy || 1)));
+        if (Math.hypot(cx - x1 - vx * k, cy - y1 - vy * k) < rad - 1) out.push("a name's line runs through a marker");
+      }
+      const a = { x: x1, y: y1 }, b = { x: x2, y: y2 };
+      for (const p of poles) if (turn(a, b, p.a) * turn(a, b, p.b) < 0 && turn(p.a, p.b, a) * turn(p.a, p.b, b) < 0) out.push("two names' lines cross");
+      poles.push({ a, b });
       for (const t of things) {
         if (!t.el.classList.contains('plate')) continue;
         for (let k = 0; k <= 20; k++) {

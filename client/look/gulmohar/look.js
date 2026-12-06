@@ -8,9 +8,10 @@ const ARROW_R = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d=
 
 const TEMPLATE = `
 <header class="bar" data-bar hidden>
-  <div class="side" data-side-of="A"><span class="tn" data-team-name="A"></span><b class="num" data-score="A">0</b></div>
+  <div class="side" data-side-of="A"><span class="tn" data-team-name="A"></span><b class="num" data-score="A">0</b><span class="yours" hidden>your team</span></div>
   <i class="vs" data-vs>:</i>
-  <div class="side" data-side-of="B"><b class="num" data-score="B">0</b><span class="tn" data-team-name="B"></span></div>
+  <div class="side" data-side-of="B"><b class="num" data-score="B">0</b><span class="tn" data-team-name="B"></span><span class="yours" hidden>your team</span></div>
+  <span class="goal" data-goal-teams hidden></span>
   <div class="solo" data-total-wrap hidden><span class="tn" data-goal></span><span class="tot"><span class="tn" data-total-label>Score</span><b class="num" data-total>0</b></span></div>
 </header>
 <h1 class="brand" data-brand></h1>
@@ -20,7 +21,7 @@ const TEMPLATE = `
 <section data-s="join" hidden>
   <form class="join" data-join-form>
     <input data-join-name maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Your name" aria-label="Your name">
-    <p class="err" data-join-error></p>
+    <p class="err" data-join-error aria-live="polite"></p>
     <button class="btn" data-join-go>Join</button>
   </form>
 </section>
@@ -28,6 +29,7 @@ const TEMPLATE = `
 <section data-s="lobby" hidden>
   <div class="lobby">
     <div class="roster" data-roster></div>
+    <p class="hint" data-team-hint hidden>Team names stop at 20 letters.</p>
     <div class="tools" data-lobby-tools>
       <button class="link" data-do="shuffle">Shuffle teams</button>
       <label class="switch"><input type="checkbox" data-after><span>After-hours cards for everyone (18+)</span></label>
@@ -38,6 +40,7 @@ const TEMPLATE = `
 </section>
 
 <section data-s="play" hidden>
+  <div class="late"><div class="qr"><img data-qr-late alt="QR code to join the game"></div><p>Join at<b data-url-late></b></p></div>
   <div class="dial" data-dial>
     <svg class="under" data-under aria-hidden="true"></svg>
     <svg class="lock" data-lock aria-hidden="true"><path class="tint" data-bet-fill/><path class="side" data-bet-arc="left"/><path class="side" data-bet-arc="right"/><path class="close" data-lock-arc="left" pathLength="1"/><path class="close" data-lock-arc="right" pathLength="1"/></svg>
@@ -74,6 +77,7 @@ const TEMPLATE = `
 
 <div class="foot">
   <button class="link" data-do="swap_card">Swap card</button>
+  <span class="once" data-swapped hidden>One swap per turn</span>
   <button class="link quiet" data-end hidden><span>Hold to end game</span><i class="fill"></i></button>
   <button class="link" data-do="skip_me">Skip my turn</button>
 </div>
@@ -159,7 +163,8 @@ export function mount(root, app) {
   };
   const sections = Object.fromEntries($$('[data-s]').map((s) => [s.dataset.s, s]));
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-  let W = 0, H = 0, M = null, G = null, sizeKey = '', rosterKey = '', underKey = '', lockKey = '', holdKey = 0, bloom = false, targetShown = false, capKey = '', overKey = '';
+  let W = 0, H = 0, M = null, G = null, sizeKey = '', rosterKey = '', underKey = '', lockKey = '', holdKey = 0, bloom = false, targetShown = false, capKey = '', overKey = '', endsKey = '', barKey = '', capN = -1;
+  let opening = null, openTimer = 0, last = null; // while the flower opens, the score from before the round stays on show
   const markerEls = new Map(); // player id -> { dot, plate, stem, w, seat }
   let more = null;             // the "+N" plate, made when first needed
 
@@ -199,8 +204,54 @@ export function mount(root, app) {
   };
   const canDrag = () => !!(app.view && app.view.phase === 'guess' && app.view.you && app.view.you.role === 'guesser');
   attachDrag(el.dial, { geometry: app.geometry, enabled: canDrag, onValue: (v) => app.moveMarker(v) });
-  new ResizeObserver(() => measure()).observe(el.dial);
-  if (document.fonts) { document.fonts.ready.then(() => measure(true)); document.fonts.addEventListener('loadingdone', () => measure(true)); }
+  // The card's two ends: a word is never broken and the lines stay few; the type steps down until both ends fit.
+  const lineCount = (e) => { const q = document.createRange(); q.selectNodeContents(e); return new Set([...q.getClientRects()].map((b) => Math.round(b.top))).size; };
+  function fitEnds(force) {
+    const box = $('.ends'), ends = $$('.end');
+    const key = [ends[0].textContent, ends[1].textContent, innerWidth, innerHeight].join('|');
+    if (!ends[0].getClientRects().length || (key === endsKey && !force)) return;
+    endsKey = key;
+    box.classList.remove('brk');
+    for (const e of ends) e.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(ends[0]).fontSize);
+    const min = screen ? Math.ceil(innerHeight * 0.034) : 18;
+    const wide = () => ends.some((e) => e.scrollWidth > e.clientWidth + 1) || (!screen && ends[0].offsetWidth + ends[1].offsetWidth + 12 > box.clientWidth);
+    const bad = () => wide() || ends.some((e) => lineCount(e) > (e.textContent.length <= 26 ? 2 : 3));
+    while (size > min && bad()) { size = Math.max(min, size * 0.94); for (const e of ends) e.style.fontSize = f1(size) + 'px'; }
+    if (wide()) box.classList.add('brk'); // one word wider than the phone at the smallest size: only then may it break
+  }
+  // Team names beside the score. A name with a word too long for its side moves above the numbers.
+  function fitBar(force) {
+    const view = app.view, bar = $('[data-bar]');
+    if (!view || bar.hidden || view.mode !== 'teams') return;
+    const key = [view.teams.A.name, view.teams.B.name, String(view.teams.A.score).length + String(view.teams.B.score).length, innerWidth, root.dataset.show].join('|');
+    if (key === barKey && !force) return;
+    barKey = key;
+    const names = $$('[data-team-name]'), wide = () => names.some((n) => n.scrollWidth > n.clientWidth + 1);
+    bar.classList.remove('stack', 'brk');
+    if (wide()) { bar.classList.add('stack'); if (wide()) bar.classList.add('brk'); }
+  }
+  // A phone taller than the dial needs: the spare height goes first into larger words, then into even gaps
+  // between the groups, so no empty band is left above the dial.
+  let spreadKey = '';
+  function spread(force) {
+    if (screen || !el.dial.clientHeight) return;
+    const n = guessers(), w = el.dial.clientWidth, plateH = el.probe.offsetHeight;
+    const key = [$('.end.l').textContent, $('.end.r').textContent, innerWidth, innerHeight, n, plateH].join('|');
+    if (key === spreadKey && !force) return;
+    spreadKey = key;
+    const need = (w - 28) / 2 + 15 + 26 + Math.min(n, 3) * (plateH + 3);
+    const set = (grow, air) => { root.style.setProperty('--grow', grow.toFixed(2)); root.style.setProperty('--air', f1(air) + 'px'); fitEnds(true); };
+    set(0, 0);
+    const grow = Math.max(0, Math.min(1, (el.dial.clientHeight - need) / 120));
+    if (!grow) return;
+    set(grow, 0);
+    set(grow, Math.max(0, (el.dial.clientHeight - need) / 3));
+  }
+  const refit = (force) => { fitBar(force); fitEnds(force); spread(force); fitRoster(); measure(force); };
+  new ResizeObserver(() => refit()).observe(el.dial);
+  addEventListener('resize', () => refit());
+  if (document.fonts) { document.fonts.ready.then(() => refit(true)); document.fonts.addEventListener('loadingdone', () => refit(true)); }
 
   // ----- track, ticks, and the target -----
   function drawUnder() {
@@ -224,22 +275,35 @@ export function mount(root, app) {
     const rest = new Set(order), placed = [];
     const covers = (L, R, it) => { for (const o of rest) if (o !== it && o.x > L + 1 && o.x < R - 1) return true; return false; };
     const clampL = (L, w) => Math.max(m, Math.min(W - m - w, L));
-    function options(it, strict) {
+    // A pole runs from its marker to its plate. It never crosses another pole, another plate or another marker.
+    const side = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    const cross = (a, b, c, d) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+    const near = (q, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((q.x - a.x) * vx + (q.y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(q.x - a.x - vx * t, q.y - a.y - vy * t); };
+    const through = (a, b, L, T, R, B) => { // does the line a-b pass inside this box
+      for (let k = 0; k <= 16; k++) { const x = a.x + (b.x - a.x) * k / 16, y = a.y + (b.y - a.y) * k / 16; if (x > L && x < R && y > T && y < B) return true; }
+      return false;
+    };
+    const lean = 2.4 * M.dot;
+    function options(it, level) {
       const out = [], w = it.w, left = it.x <= g.cx;
-
-      for (const L0 of left ? [it.x - w, it.x, it.x - w / 2] : [it.x, it.x - w, it.x - w / 2]) {
+      // a pole stands straight; it leans away only when no straight one is clean
+      const tries = level < 2 ? (left ? [it.x - w, it.x, it.x - w / 2] : [it.x, it.x - w, it.x - w / 2]) : (left ? [it.x - w - lean, it.x + lean] : [it.x + lean, it.x - w - lean]);
+      for (const L0 of tries) {
         const L = clampL(L0, w), R = L + w;
         let b = dome(L, R) - gap;
         for (const p of placed) if (L < p.L + p.w + gap && p.L < R + gap) b = Math.min(b, p.T - gap);
         out.push({ L, T: b - PH, sx: Math.max(L, Math.min(R, it.x)) });
       }
       return out.filter((o) => {
-        if (!strict) return true;
-        if (covers(o.L, o.L + w, it)) return false;
+        if (level === 0 && covers(o.L, o.L + w, it)) return false;
+        const a = { x: it.x, y: it.y - it.dot }, b = { x: o.sx, y: o.T + PH };
+        for (const q of list) if ((q.x !== it.x || q.y !== it.y) && near({ x: q.px, y: q.py }, a, b) < q.dot + 0.45 * M.dot) return false;
         for (const p of placed) {
-          // my plate across an earlier pole, or my pole through an earlier plate
-          if (p.sx !== undefined && p.sx > o.L + 1 && p.sx < o.L + w - 1 && o.T < p.y && o.T + PH > p.T + PH) return false;
-          if (o.sx !== undefined && o.sx > p.L + 1 && o.sx < p.L + p.w - 1 && p.T + PH > o.T + PH && p.T < it.y) return false;
+          const mine = p.x === it.x && p.y === it.y ? -1 : 3;
+          if (through(p.a, p.b, o.L - mine, o.T - mine, o.L + w + mine, o.T + PH + mine)) return false; // my plate across an earlier pole
+          const own = p.x === it.x && p.y === it.y, pad = own ? -1 : 3;                        // flags on one shared pole touch it; any other plate keeps clear
+          if (through(a, b, p.L - pad, p.T - pad, p.L + p.w + pad, p.T + PH + pad)) return false; // my pole through an earlier plate
+          if (!own && cross(a, b, p.a, p.b)) return false;
         }
         return true;
       });
@@ -247,11 +311,11 @@ export function mount(root, app) {
     const best = (opts) => opts.reduce((a, o) => (!a || o.T > a.T + 0.5 ? o : a), null);
     while (rest.size) {
       let pick = null;
-      for (const it of order) { if (!rest.has(it)) continue; const o = best(options(it, true)); if (o) { pick = { it, o }; break; } }
-      if (!pick) { const it = order.find((x) => rest.has(x)); pick = { it, o: best(options(it, false)) }; }
+      for (let level = 0; level < 3 && !pick; level++) for (const it of order) { if (!rest.has(it)) continue; const o = best(options(it, level)); if (o) { pick = { it, o }; break; } }
+      if (!pick) { const it = order.find((x) => rest.has(x)); rest.delete(it); placed.push({ id: it.id, L: 0, T: -1e4, w: 0, sx: it.x, x: it.x, y: it.y, dot: it.dot, a: { x: it.x, y: it.y }, b: { x: it.x, y: it.y } }); continue; } // no clean place: this name joins the count
       const { it, o } = pick;
       rest.delete(it);
-      placed.push({ id: it.id, L: o.L, T: o.T, w: it.w, sx: o.sx, x: it.x, y: it.y, dot: it.dot, });
+      placed.push({ id: it.id, L: o.L, T: o.T, w: it.w, sx: o.sx, x: it.x, y: it.y, dot: it.dot, a: { x: it.x, y: it.y - it.dot }, b: { x: o.sx, y: o.T + PH } });
     }
     return placed;
   }
@@ -260,7 +324,8 @@ export function mount(root, app) {
     const view = app.view;
     if (!G || !view || !view.round) return;
     const g = G, me = app.me();
-    const closest = view.phase === 'reveal' ? view.round.result.closest : null;
+    const closest = view.phase === 'reveal' && !opening ? view.round.result.closest : null;
+    if (app.markers.size !== capN) { capN = app.markers.size; setCap(); }
     for (const [id, m] of markerEls) if (!app.markers.has(id)) { m.dot.remove(); m.plate.remove(); m.stem.remove(); markerEls.delete(id); }
     const list = [];
     for (const [id, v] of app.markers) {
@@ -291,7 +356,7 @@ export function mount(root, app) {
       for (let k = 0; ; k++) {
         const p = pointAt(it.v, g, g.r - k * 2.3 * M.dot);
         if (k < maxK && stood.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 2.2 * M.dot)) continue;
-        stood.push(p); it.x = p.x; it.y = p.y;
+        stood.push(p); it.x = it.px = p.x; it.y = it.py = p.y;
         it.el.style.transform = `translate(${f1(p.x)}px,${f1(p.y)}px)`;
         break;
       }
@@ -371,14 +436,30 @@ export function mount(root, app) {
     const args = b.dataset.id ? { id: b.dataset.id } : b.dataset.side ? { side: b.dataset.side } : undefined;
     app.tap(b.dataset.do, args);
   });
-  attachHold(el.hold, { enabled: () => !!(app.view && app.view.can.hold), down: () => app.do('hold'), up: () => app.do('release') });
-  attachHold(el.end, { enabled: () => !!(app.view && app.view.can.end_hold), down: () => app.do('end_hold'), up: () => app.do('end_release') });
+  // A hold let go within half a second was a tap: the button says so at once, and shakes its head.
+  let downAt = 0;
+  function tapped(btn) {
+    if (performance.now() - downAt > 500) return;
+    btn.classList.remove('nudge'); void btn.offsetWidth; btn.classList.add('nudge');
+    clearTimeout(btn.hintTimer);
+    btn.hintTimer = setTimeout(() => { btn.classList.remove('nudge'); render(); }, 1800);
+    render();
+  }
+  attachHold(el.hold, { enabled: () => !!(app.view && app.view.can.hold), down: () => { downAt = performance.now(); app.do('hold'); }, up: () => { app.do('release'); tapped(el.hold); } });
+  attachHold(el.end, { enabled: () => !!(app.view && app.view.can.end_hold), down: () => { downAt = performance.now(); app.do('end_hold'); }, up: () => { app.do('end_release'); tapped(el.end); } });
   el.endhold.addEventListener('click', () => app.do('end_cancel'));
   el.after.addEventListener('change', () => app.do('after_hours', { on: el.after.checked }));
   root.addEventListener('change', (e) => {
     const t = e.target.closest('[data-team-input]');
     if (t) app.do('team_name', { team: t.dataset.teamInput, name: t.value });
   });
+  // A name box stops at its limit as you type, and says so, so nothing is cut later without a word.
+  const teamHint = $('[data-team-hint]');
+  root.addEventListener('input', (e) => {
+    if (e.target === el.joinName) setText(el.joinErr, el.joinName.value.length >= el.joinName.maxLength ? `Names stop at ${el.joinName.maxLength} letters.` : '');
+    else if (e.target.matches('[data-team-input]')) teamHint.hidden = e.target.value.length < e.target.maxLength;
+  });
+  root.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('[data-team-input]')) teamHint.hidden = true; });
   $('[data-join-form]').addEventListener('submit', (e) => {
     e.preventDefault();
     setText(el.joinErr, '');
@@ -386,20 +467,34 @@ export function mount(root, app) {
   });
 
   // ----- sound (big screen, after one click) and vibration (phones) -----
-  let sound = null, prev = null;
+  let sound = null, prev = null, ring = null;
   const soundBtn = $('[data-sound]');
   soundBtn.addEventListener('click', async () => {
     const { createSound } = await import('./sound.js');
     sound = createSound(); soundBtn.hidden = true; sound.hello();
   });
   app.on('fx', (name, data) => {
-    if (name === 'reveal' && !targetShown) { bloom = true; underKey = ''; }
+    if (name === 'reveal' && !targetShown) {
+      bloom = true; underKey = '';
+      // nothing about the result shows until the flower has opened: not the score, not the points, not the bet
+      if (last && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible') {
+        opening = last;
+        clearTimeout(openTimer); openTimer = setTimeout(opened, 1500);
+      }
+    }
     if (screen) {
-      if (sound && name === 'reveal') sound.reveal(data.points, data.betWon);
+      if (sound && name === 'reveal') { if (opening) ring = () => sound.reveal(data.points, data.betWon); else sound.reveal(data.points, data.betWon); }
     } else if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) {
       navigator.vibrate(name === 'reveal' ? [80, 60, 120] : name === 'turn' ? 200 : 60);
     }
   });
+  function opened() {
+    if (!opening) return;
+    opening = null; clearTimeout(openTimer);
+    if (ring) { ring(); ring = null; }
+    render();
+  }
+  el.under.addEventListener('animationend', (e) => { if (e.animationName === 'show') opened(); });
   function soundFor(view) {
     if (!sound) return;
     const was = prev || {};
@@ -432,6 +527,7 @@ export function mount(root, app) {
     if (!teams) {
       el.roster.className = 'roster one';
       el.roster.innerHTML = `<div class="team"><h3>${view.players.length ? 'Here so far' : 'Nobody yet'}</h3><ul>${view.players.map(person).join('')}</ul></div>`;
+      fitRoster();
       return;
     }
     const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.teamInput : null;
@@ -443,25 +539,43 @@ export function mount(root, app) {
       return `<div class="team">${head}<ul>${view.players.filter((p) => p.team === t).map(person).join('')}</ul></div>`;
     }).join('');
     if (focused) { const again = $(`[data-team-input="${focused}"]`); if (again) { again.value = typed; again.focus(); } }
+    fitRoster();
+  }
+  // Two names to a row, unless one of them would not fit whole: then that team lists one name to a row.
+  function fitRoster() {
+    for (const ul of $$('.roster ul')) { ul.classList.remove('one'); if ([...ul.querySelectorAll('.nm')].some((n) => n.scrollWidth > n.clientWidth + 1)) ul.classList.add('one'); }
   }
 
   // The small line under the dial: what the picture means now, or what the round paid.
   function capHTML(view) {
     const r = view.round, teams = view.mode === 'teams';
     if (view.phase === 'reveal') {
-      const res = r.result, other = r.team === 'A' ? 'B' : 'A';
-      let h = `<span class="won"><i class="sw p${res.points || 0}"></i><b class="num">${res.points ? '+' + res.points : '0'}</b><span>${teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone'}</span></span>`;
+      if (opening) return '';
+      // the needle is what scores: the points are named after the petal it landed on
+      const res = r.result, other = r.team === 'A' ? 'B' : 'A', pts = res.points || 0;
+      let h = `<span class="won"><b class="num">${pts ? '+' + pts : '0'}</b><span class="what"><span>${pts ? `The needle hit <i class="sw p${pts}"></i>` : 'The needle missed'}</span><span>${teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone'}</span></span></span>`;
       if (r.bet) h += `<span class="bet">${esc(view.teams[other].name)} bet ${r.bet.side} and ${res.betWon ? 'scored 1' : 'missed'}.</span>`;
       return h;
     }
     if (r.target !== undefined) return '<span class="key"><i class="sw p4"></i>4<i class="sw p3"></i>3<i class="sw p2"></i>2 points. Aim at the line.</span>';
-    if (view.phase === 'guess' && Object.keys(r.markers).length) return 'The needle rests at the middle marker';
+    if (view.phase === 'guess') {
+      const n = app.markers.size;
+      return !n ? '' : n === 1 ? 'One marker so far: the needle sits on it'
+        : n === 2 ? 'The needle sits halfway between the two markers'
+          : n % 2 ? 'The needle sits on the middle marker' : 'The needle sits halfway between the two middle markers';
+    }
     if (view.phase === 'bet') return 'Guess locked';
     return '';
   }
+  function setCap() {
+    const view = app.view;
+    if (!view || !view.round) return;
+    const cap = capHTML(view);
+    if (cap !== capKey) { capKey = cap; el.cap.innerHTML = cap; }
+  }
   function overHTML(view) {
     const o = view.over, name = (id) => { const p = view.players.find((q) => q.id === id); return p ? p.name : 'someone'; };
-    let h = view.mode === 'teams' ? `<h2>${o.winner ? esc(view.teams[o.winner].name) + ' wins' : 'A draw'}</h2>`
+    let h = view.mode === 'teams' ? `<h2>${o.winner ? esc(view.teams[o.winner].name) + ' won' : 'A draw'}</h2>`
       : `<h2>${esc(o.cards ? ratingFor(o.total, o.outOf) : 'No cards played.')}</h2>`;
     if (o.mindReader) h += `<p>Mind reader: <b>${esc(name(o.mindReader))}</b>, closest most often.</p>`;
     if (o.early) h += '<p class="minor">Ended early.</p>';
@@ -503,12 +617,20 @@ export function mount(root, app) {
       const t = s.dataset.sideOf;
       s.hidden = !teams;
       s.classList.toggle('mine', !!you && you.team === t);
+      s.querySelector('.yours').hidden = !(you && you.team === t);
       s.classList.toggle('rest', acting ? acting !== t : !!(view.over && view.over.winner && view.over.winner !== t));
     }
     $('[data-total-wrap]').hidden = !(view.mode === 'together' && playing);
-    for (const t of ['A', 'B']) { setText($(`[data-team-name="${t}"]`), view.teams[t].name); setText($(`[data-score="${t}"]`), String(view.teams[t].score)); }
-    setText($('[data-total]'), String(view.total));
+    if (opening && !(which === 'play' && view.phase === 'reveal')) { opening = null; ring = null; clearTimeout(openTimer); }
+    root.toggleAttribute('data-opening', !!opening);
+    const was = (node, v) => { if (opening && String(opening[v]) !== node.textContent) node.dataset.was = opening[v]; else delete node.dataset.was; };
+    for (const t of ['A', 'B']) { setText($(`[data-team-name="${t}"]`), view.teams[t].name); setText($(`[data-score="${t}"]`), String(view.teams[t].score)); was($(`[data-score="${t}"]`), t); }
+    setText($('[data-total]'), String(view.total)); was($('[data-total]'), 'total');
+    if (!opening) last = { A: view.teams.A.score, B: view.teams.B.score, total: view.total };
     setText($('[data-goal]'), which === 'play' ? goalLine(view) : which === 'over' && view.over ? 'out of ' + view.over.outOf : '');
+    const goal = $('[data-goal-teams]'), goalText = teams && which === 'play' ? (r.lastTurn && view.phase !== 'reveal' ? 'Last turn' : goalLine(view)) : '';
+    setText(goal, goalText); goal.hidden = !goalText;
+    fitBar();
     el.end.hidden = !(can.end_hold || (view.endHold && you && view.endHold.by === you.id));
 
     for (const b of $$('[data-do]')) if (!('keep' in b.dataset)) b.hidden = !can[b.dataset.do];
@@ -531,13 +653,21 @@ export function mount(root, app) {
       setText($('[data-card-left]'), L);
       setText($('[data-card-right]'), R);
       $('.ends').dataset.len = len <= 11 ? 's' : len <= 26 ? 'm' : 'l';
-      const cap = capHTML(view);
-      if (cap !== capKey) { capKey = cap; el.cap.innerHTML = cap; }
+      setCap();
+      fitEnds(); spread();
+      el.dial.dataset.hit = view.phase === 'reveal' && !opening ? String(r.result.points || 0) : '';
+      $('[data-swapped]').hidden = !(you && you.role === 'giver' && view.phase === 'clue' && r.swapped);
+      if (screen) {
+        const qr = $('[data-qr-late]');
+        if (!qr.getAttribute('src')) qr.src = '/qr.svg';
+        const url = esc(app.info.url.replace(/^https?:\/\//, '')).replace(/([.:])/g, '$1<wbr>'), at = $('[data-url-late]');
+        if (at.innerHTML !== url) at.innerHTML = url;
+      }
       $('[data-do="next"]').textContent = view.phase === 'reveal' && r.result.final ? 'See the result' : 'Next';
       for (const b of $$('[data-side]')) { b.hidden = !can.pick; b.classList.toggle('on', !!r.bet && r.bet.side === b.dataset.side); }
       const holding = !!(view.hold && you && view.hold.by.includes(you.id));
       el.hold.hidden = !(can.hold || holding);
-      const label = view.hold ? 'Locking…' : can.pick ? 'Hold to lock' : view.phase === 'bet' ? 'Hold to lock the bet' : 'Hold to lock the guess';
+      const label = view.hold ? 'Locking…' : el.hold.classList.contains('nudge') ? 'Hold, don’t tap' : can.pick ? 'Hold to lock' : view.phase === 'bet' ? 'Hold to lock the bet' : 'Hold to lock the guess';
       setText($('[data-hold-text]'), label);
       el.sweep.dataset.label = label;
       const hk = view.hold && !el.hold.hidden ? String(view.hold.startAt) : '';
@@ -552,6 +682,8 @@ export function mount(root, app) {
       drawUnder(); drawMarkers();
     }
 
+    setText(el.end.querySelector('span'), el.end.classList.contains('nudge') ? 'Hold, don’t tap' : 'Hold to end game');
+    setText($('[data-do="to_lobby"]'), teams ? 'Change teams' : 'Back to the lobby');
     if (which === 'over') { const h = overHTML(view); if (h !== overKey) { overKey = h; $('[data-over]').innerHTML = h; } }
     if (which === 'join' || which === 'over') drawTree();
 

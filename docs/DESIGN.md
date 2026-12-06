@@ -30,14 +30,19 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 | Dial | half crown: 21 fronds, 8 pairs of leaflets each, on a ground line |
 | Answer | five petals from the centre, tips past the crown; a line at the exact spot |
 | Marker | 18 px ring; yours 24 px solid; closest pale; same spot: in a row towards the centre |
-| Name | flag on a pole above the crown; yours solid cream; closest pale, with "closest" |
+| Name | flag on a pole above the crown; yours solid cream; closest pale, with "closest"; a pole never crosses another pole, plate or marker (it leans away, or the name joins the "+N more" count) |
 | Needle | hollow while the guess can move, solid once locked |
 | Lock | cream arcs close in from both ends; the button fills with night left to right |
 | Bet | the side not picked goes dark |
 | Main action | filled leaflet, corners 30 8 30 8 px, 56 to 68 px tall; Next sits right, every other action left |
 | Other actions | underlined words, 48 px tall |
 | Name box | 34 px Fraunces on a 3 px line |
-| Score | name, score, colon, score, name; acting team cream, other dusk |
+| Score | name, score, colon, score, name; acting team cream, other dusk; under it in dusk 16 px: "your team" below your own team, and "First to 10" or "Last turn"; a name too long for its side moves above the numbers |
+| Reveal | until the flower has opened (about 0.8 s) the old score stays up and the caption is empty; then "+N The needle hit [petal] for <team>", and the needle takes that petal's colour |
+| Words | never broken inside a word: card ends, team names and roster names step down in size or change layout until they fit (card ends 18 px at the smallest) |
+| Tall phone | spare height becomes larger words (`--grow`), then three even gaps (`--air`): under the score, under the card ends, under the action |
+| Late join | big screen, during play: 13vh QR code and the address, top left under the score |
+| Hold buttons | a tap under 0.5 s shakes the button and reads "Hold, don't tap" for 1.8 s |
 | Round result | under the dial: petal swatch, points, team; the bet beside it |
 | Join | the tree with one flower |
 | Game over | the tree in full flower, winner, score, mind reader |

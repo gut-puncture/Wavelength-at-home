@@ -74,7 +74,7 @@ function describeNow(view, app) {
 
   if (view.phase === 'over') {
     if (screen) return { text: 'Tap Play again on any phone.', waiting: true };
-    return can.again ? { text: 'Same teams, other team first.', waiting: false }
+    return can.again ? { text: view.mode === 'teams' ? 'Play again keeps these teams. The other team goes first.' : `Play again for ${TOGETHER_CARDS} new cards.`, waiting: false }
       : { text: 'Waiting for one more person to come back.', waiting: true };
   }
 
@@ -89,6 +89,9 @@ function describeNow(view, app) {
     }
     if (can.pass) return { text: `${giver ? nameOf(view, giver) + '’s phone is away' : 'Nobody on that team is here'}. Tap Pass to move the turn on.`, waiting: false };
     if (giverGone) return { text: `${late}${giver ? nameOf(view, giver) + '’s phone is away' : 'Nobody on that team is here'}. Their team can pass the turn on.`, waiting: true };
+    // each viewer gets their own line: the giver's team guesses next, the other team bets after that
+    if (view.mode === 'teams' && you && you.team !== r.team) return { text: `${late}${nameOf(view, giver)} is giving ${teamName(view, r.team)} a clue. Your team bets on their guess after.`, waiting: true };
+    if (view.mode === 'teams' && you) return { text: `${late}Waiting for ${nameOf(view, giver)} to say a clue out loud. Your team guesses it.`, waiting: true };
     return { text: `${late}Waiting for ${nameOf(view, giver)} to say a clue out loud.`, waiting: true };
   }
 
@@ -98,13 +101,13 @@ function describeNow(view, app) {
     if (you && you.role === 'guesser') {
       if (view.hold) return { text: view.hold.by.includes(you.id) ? 'Keep holding. Anyone moving their marker stops it.' : `${holders} is locking the guess. Move your marker to stop it.`, waiting: false };
       if (!(you.id in r.markers)) return { text: `Drag on the dial: where does ${who(giver)}’s clue point?`, waiting: false };
-      return { text: 'Drag your marker and argue. Happy with the needle? Anyone holds the button.', waiting: false };
+      return { text: 'Drag your marker and argue. When the needle looks right, any guesser holds the button to lock it.', waiting: false };
     }
-    const guessTeam = view.mode === 'teams' ? teamName(view, r.team) : 'everyone else';
+    const guessTeam = view.mode === 'teams' ? teamName(view, r.team) : 'the guessers';
     if (view.hold) return { text: `${holders} is locking the guess…`, waiting: true };
-    if (you && you.role === 'giver') return { text: `Poker face. Waiting for ${view.mode === 'teams' ? 'your team' : 'the others'} to lock a guess.`, waiting: true };
+    if (you && you.role === 'giver') return { text: 'Poker face. Waiting for the guessers to lock their guess.', waiting: true };
     if (you && you.role === 'bettor') return { text: `${guessTeam} is guessing. You bet next: is the target left or right of their needle?`, waiting: true };
-    return { text: `${late}Waiting for ${guessTeam} to lock a guess.`, waiting: true };
+    return { text: `${late}Waiting for ${guessTeam} to lock their guess.`, waiting: true };
   }
 
   if (view.phase === 'bet') {
@@ -146,7 +149,7 @@ export function goalLine(view) {
 export function overLines(view) {
   const o = view.over, out = [];
   if (view.mode === 'teams') {
-    out.push(o.winner ? `${teamName(view, o.winner)} wins, ${view.teams[o.winner].score} to ${view.teams[otherTeam(o.winner)].score}.`
+    out.push(o.winner ? `${teamName(view, o.winner)} won, ${view.teams[o.winner].score} to ${view.teams[otherTeam(o.winner)].score}.`
       : `A draw at ${view.teams.A.score} each.`);
   } else {
     out.push(`${o.total} out of ${o.outOf}.`);
