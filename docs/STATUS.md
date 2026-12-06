@@ -10,11 +10,11 @@ The gulmohar look (`client/look/gulmohar/`) is the default and covers every scre
 
 The whole game, end to end, joining by QR code, lobby and teams, clue, shared live dial, hold to lock, the other team's bet, the reveal, game end, play again, the 2 to 3 player mode, the big screen, late joiners, phones that sleep or refresh, the laptop restarting mid-game. Cards: 302 in the party deck (Shailesh's 42 kept as written) and 48 in the after-hours deck.
 
-Robot run (`npm run play`, 2026-12-06):
+Robot run (`npm run play`, 2026-12-06, gulmohar look):
 
 - Scoring check: passed, 22 hand-worked rounds over 3 games.
 - Case walk-through: passed, 22 cases.
-- Full games: 20 of 20 finished, 0 stuck, 0 errors, across group sizes 3, 4, 7 and 12. 21 browser games, 117 rounds, 393 s.
+- Full games: 20 of 20 finished, 117 rounds, 0 stuck, 0 errors. Layout check: passed, 35 screens at six sizes.
 - Chaos acted out in that run: 49 refreshes, 53 screen locks, 32 dropped connections, 19 seats taken back by name, 17 phones leaving and returning, 20 self-skips, 26 card swaps, 14 two-person locks, 12 play-again-then-end-early, 2 late joiners.
 
 Speed table (`npm run perf`, same day): all 17 rows measured and within budget, with the gulmohar look.
