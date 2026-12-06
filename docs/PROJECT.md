@@ -224,6 +224,7 @@ The robot run and the speed table reach the page only through these hooks, so a 
 - `[data-join-name]`, `[data-join-go]`, `[data-join-error]`; `[data-team-input="A|B"]`; `[data-after]`. The "Is that you?" question is drawn by `client/core/claim.js` into the join form: it writes the question into `[data-join-error]`, hides `[data-join-go]`, and adds two buttons after it with the look's `.btn` class (`[data-join-claim]`) and `.link` class (`[data-join-other]`). A look must keep those two classes as its main and quiet buttons.
 - `[data-dial]` with `app.geometry()` returning its centre and radius in screen pixels; `[data-marker="<player id>"]` for each marker, an element whose centre is the marker's centre.
 - `[data-score="A|B"]`, `[data-total]`, `[data-card-left]`, `[data-card-right]`.
+- `[data-goal-teams]`: the line under the team score ("First to 10", or "Last turn" on the last turn).
 - Nothing may move the dial on the page during a guess.
 
 ## Decisions and reasons
