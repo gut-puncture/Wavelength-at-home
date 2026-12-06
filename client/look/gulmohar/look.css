@@ -162,7 +162,6 @@ section[data-s] { display: contents; }
 .sw:first-child { margin-left: 0; }
 .sw.p4 { background: var(--pale); } .sw.p3 { background: var(--scarlet); } .sw.p2 { background: var(--deep); } .sw.p0 { display: none; }
 .won { display: flex; align-items: center; gap: 12px; color: var(--cream); font-size: 17px; line-height: 1.25; font-weight: 700; min-width: 0; }
-.what { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; }
 .won .sw { margin: 0 0 0 4px; width: 16px; height: 16px; border-radius: 8px 3px 8px 3px; vertical-align: -2px; }
 .won .num { font-size: 40px; flex: none; }
 .won, .bet { animation: show 0.25s both; }
@@ -179,7 +178,10 @@ section[data-s] { display: contents; }
 /* a tall phone: the spare height is shared out as larger words (--grow, 0 to 1) and three even gaps (--air) */
 .phone[data-show="play"] .bar, .phone[data-show="play"] .ends, .phone[data-show="play"] .actions { margin-bottom: var(--air, 0px); }
 .phone[data-show="play"] .bar .num { font-size: calc(clamp(32px, 5.2vh, 44px) + var(--grow, 0) * 10px); }
-.phone[data-show="play"] .now { font-size: calc(clamp(16px, 2.3vh, 20px) + var(--grow, 0) * 2px); }
+/* The dial's place never depends on the words: the sentence, the caption and the action each keep a fixed room for the whole turn. */
+.phone[data-show="play"] .now { --nowf: calc(clamp(16px, 2.3vh, 20px) + var(--grow, 0) * 2px); font-size: var(--nowfit, var(--nowf)); height: calc(var(--nowf) * 3.95); min-height: 0; }
+.phone[data-show="play"] .cap { height: 78px; min-height: 0; }
+.phone[data-show="play"] .actions { height: clamp(56px, 8vh, 68px); min-height: 0; }
 
 .actions { order: 7; display: flex; flex-direction: column; gap: 6px; min-height: clamp(56px, 8vh, 68px); }
 /* the bottom row: each quiet action keeps its own place, so one going away never moves another under a finger */
@@ -226,7 +228,8 @@ section[data-s] { display: contents; }
   .bar { min-height: 44px; } .num { font-size: 28px; }
   .btn { padding: 0 14px; min-height: 56px; }
   .cap { min-height: 60px; } .won .num { font-size: 30px; } .won { font-size: 16px; line-height: 1.2; }
-  .now, .phone[data-show="play"] .now { font-size: 16px; }
+  .now { font-size: 16px; } .phone[data-show="play"] .now { --nowf: 16px; }
+  .phone[data-show="play"] .cap { height: 68px; } .phone[data-show="play"] .actions { height: 56px; }
   .phone[data-show="play"] .bar .num { font-size: calc(28px + var(--grow, 0) * 10px); }
   .foot:has([data-do]:not([hidden])) .quiet { max-width: 5.6em; line-height: 1.15; }
   .cap { margin-bottom: 4px; }
@@ -271,7 +274,6 @@ section[data-s] { display: contents; }
 .screen .late b { display: block; color: var(--cream); font-weight: 700; }
 .screen .sw { width: 3vh; height: 3vh; border-radius: 1.5vh 0.4vh 1.5vh 0.4vh; margin: 0 1vh 0 2.4vh; vertical-align: -0.3vh; }
 .screen .won { gap: 2.4vh; font-size: 4.4vh; }
-.screen .what { flex-direction: row; gap: 0.3em; }
 .screen .won .sw { width: 3.6vh; height: 3.6vh; border-radius: 1.8vh 0.6vh 1.8vh 0.6vh; margin: 0 0 0 0.6vh; vertical-align: -0.4vh; }
 .screen .won .num { font-size: 7.6vh; }
 .screen .bet { font-size: 3.6vh; font-weight: 700; }

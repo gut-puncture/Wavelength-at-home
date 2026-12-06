@@ -38,7 +38,8 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 | Other actions | underlined words, 48 px tall |
 | Name box | 34 px Fraunces on a 3 px line |
 | Score | name, score, colon, score, name; acting team cream, other dusk; under it in dusk 16 px: "your team" below your own team, and "First to 10" or "Last turn"; a name too long for its side moves above the numbers |
-| Reveal | until the flower has opened (about 0.8 s) the old score stays up and the caption is empty; then "+N The needle hit [petal] for <team>", and the needle takes that petal's colour |
+| Reveal | until the flower has opened (about 0.8 s) the old score stays up and the caption is empty; then "+N for <team>" (or "0 The needle missed"), and the needle takes the colour of the petal it hit |
+| Fixed rooms | on a phone in play the sentence (3 lines), the caption (78 px; 68 on small phones) and the action keep a fixed height, so the dial never moves when words change; a long sentence steps its type down to 16 px |
 | Words | never broken inside a word: card ends, team names and roster names step down in size or change layout until they fit (card ends 18 px at the smallest) |
 | Tall phone | spare height becomes larger words (`--grow`), then three even gaps (`--air`): under the score, under the card ends, under the action |
 | Late join | big screen, during play: 13vh QR code and the address, top left under the score |

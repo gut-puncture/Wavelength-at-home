@@ -115,7 +115,7 @@ export class Phone {
       const text = (sel) => { const el = root.querySelector(sel); return shown(el) ? el.textContent.trim() : null; };
       return {
         phase: root.dataset.phase, role: root.dataset.role, rev: v.rev, conn: app.status,
-        now: text('[data-now]'), connText: text('[data-conn]'),
+        now: text('[data-now]'), goal: text('[data-goal-teams]'), connText: text('[data-conn]'),
         buttons: [...root.querySelectorAll('[data-do]')].filter((b) => shown(b) && !b.disabled).map((b) => b.dataset.do),
         holdShown: shown(root.querySelector('[data-hold]')),
         scoreA: text('[data-score="A"]'), scoreB: text('[data-score="B"]'), total: text('[data-total]'),
@@ -377,6 +377,22 @@ export function layoutFaults() {
         }
       }
     }
+  }
+  // the dial keeps its place whatever the words around it say: a long sentence or caption must not move it
+  const nowEl = scope.querySelector('[data-now]'), capEl = scope.querySelector('[data-cap]');
+  if (!big && dial && shown(dial) && nowEl && capEl) {
+    const place = () => { const b = dial.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((v) => Math.round(v * 10) / 10).join(' '); };
+    const keepNow = nowEl.innerHTML, keepCap = capEl.innerHTML, before = place();
+    const long = 'Last turn. Someone with a long name skipped their turn. Drag your marker and argue with everyone until the needle looks right, then hold the button.';
+    nowEl.textContent = long; const a = place();
+    nowEl.textContent = ''; const b = place();
+    nowEl.innerHTML = keepNow;
+    capEl.textContent = long; const c = place();
+    capEl.textContent = ''; const d = place();
+    capEl.innerHTML = keepCap;
+    document.getAnimations().forEach((x) => x.finish()); // putting the caption back restarts its fade
+    if (a !== before || b !== before) out.push(`the dial moves when the sentence changes length (${before} / ${a} / ${b})`);
+    if (c !== before || d !== before) out.push(`the dial moves when the caption changes length (${before} / ${c} / ${d})`);
   }
   return [...new Set(out)];
 }

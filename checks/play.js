@@ -403,7 +403,7 @@ class Session {
       const turns = this.turns(), other = r.team === 'A' ? 'B' : 'A';
       const last = Math.max(this.board.A, this.board.B) >= 10 && turns[r.team] === turns[other];
       await this.expect(r.lastTurn === last, `at ${this.board.A}:${this.board.B} after ${turns.A}:${turns.B} turns, lastTurn should be ${last}, the phones are told ${r.lastTurn}`);
-      if (last) for (const p of list) await this.expect(/last turn/i.test(st.get(p).now), `${p.label} does not say it is the last turn: "${st.get(p).now}"`);
+      if (last) for (const p of list) await this.expect(/last turn/i.test(st.get(p).goal || ''), `${p.label} does not say under the score that it is the last turn: "${st.get(p).goal}"`);
       if (last && !this.scored.has('last' + r.seq)) { this.scored.add('last' + r.seq); this.count('last turn announced'); }
     }
     if (r.skipped) {

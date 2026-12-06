@@ -37,7 +37,7 @@ export function describe(view, app) {
   const d = describeNow(view, app), r = view && view.round;
   if (!r || view.endHold || !(view.you || app.role === 'screen')) return d;
   const notes = [];
-  if (r.lastTurn && view.phase !== 'reveal') notes.push('Last turn.');
+  // the last turn itself is said under the score, in place of "First to 10", so it never lengthens the sentence
   if (r.skipped && view.phase === 'clue') {
     const mine = view.you && view.you.id === r.skipped.id;
     if (r.skipped.why === 'chose') notes.push(mine ? 'You skipped your turn.' : `${nameOf(view, r.skipped.id)} skipped their turn.`);
@@ -79,7 +79,7 @@ function describeNow(view, app) {
   }
 
   const giver = r.giver, giverGone = !giver || (view.players.find((p) => p.id === giver) || {}).gone;
-  const late = you && you.role === 'watcher' ? `You are in, ${view.mode === 'teams' ? 'on ' + teamName(view, you.team) : 'welcome'}. You play from the next round. ` : '';
+  const late = you && you.role === 'watcher' ? 'You are in. You play from the next round. ' : '';
 
   if (view.phase === 'clue') {
     if (you && you.role === 'giver') {
@@ -101,7 +101,7 @@ function describeNow(view, app) {
     if (you && you.role === 'guesser') {
       if (view.hold) return { text: view.hold.by.includes(you.id) ? 'Keep holding. Anyone moving their marker stops it.' : `${holders} is locking the guess. Move your marker to stop it.`, waiting: false };
       if (!(you.id in r.markers)) return { text: `Drag on the dial: where does ${who(giver)}’s clue point?`, waiting: false };
-      return { text: 'Drag your marker and argue. When the needle looks right, any guesser holds the button to lock it.', waiting: false };
+      return { text: 'Drag your marker and argue. Any guesser can hold the button to lock it.', waiting: false };
     }
     const guessTeam = view.mode === 'teams' ? teamName(view, r.team) : 'the guessers';
     if (view.hold) return { text: `${holders} is locking the guess…`, waiting: true };

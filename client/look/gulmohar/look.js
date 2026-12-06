@@ -248,7 +248,19 @@ export function mount(root, app) {
     set(grow, 0);
     set(grow, Math.max(0, (el.dial.clientHeight - need) / 3));
   }
-  const refit = (force) => { fitBar(force); fitEnds(force); spread(force); fitRoster(); measure(force); };
+  // The sentence's room is fixed, so the dial never moves when the words change: a long sentence steps its type down instead.
+  let nowKey = '';
+  function fitNow() {
+    if (screen || root.dataset.show !== 'play') { el.now.style.removeProperty('--nowfit'); return; }
+    const key = el.now.textContent + '|' + innerWidth + '|' + innerHeight + '|' + root.style.getPropertyValue('--grow');
+    if (key === nowKey) return;
+    nowKey = key;
+    el.now.style.removeProperty('--nowfit');
+    const q = document.createRange(); q.selectNodeContents(el.now);
+    const cs = getComputedStyle(el.now), room = el.now.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 2;
+    for (let size = parseFloat(cs.fontSize); size > 16 && q.getBoundingClientRect().height > room;) { size = Math.max(16, size - 1); el.now.style.setProperty('--nowfit', size + 'px'); }
+  }
+  const refit = (force) => { fitBar(force); fitEnds(force); spread(force); fitNow(); fitRoster(); measure(force); };
   new ResizeObserver(() => refit()).observe(el.dial);
   addEventListener('resize', () => refit());
   if (document.fonts) { document.fonts.ready.then(() => refit(true)); document.fonts.addEventListener('loadingdone', () => refit(true)); }
@@ -553,7 +565,7 @@ export function mount(root, app) {
       if (opening) return '';
       // the needle is what scores: the points are named after the petal it landed on
       const res = r.result, other = r.team === 'A' ? 'B' : 'A', pts = res.points || 0;
-      let h = `<span class="won"><b class="num">${pts ? '+' + pts : '0'}</b><span class="what"><span>${pts ? `The needle hit <i class="sw p${pts}"></i>` : 'The needle missed'}</span><span>${teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone'}</span></span></span>`;
+      let h = `<span class="won"><b class="num">${pts ? '+' + pts : '0'}</b><span>${pts ? (teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone') : 'The needle missed'}</span></span>`;
       if (r.bet) h += `<span class="bet">${esc(view.teams[other].name)} bet ${r.bet.side} and ${res.betWon ? 'scored 1' : 'missed'}.</span>`;
       return h;
     }
@@ -605,6 +617,7 @@ export function mount(root, app) {
     const now = describe(view, app);
     setText(el.now, now.text);
     el.now.classList.toggle('waiting', now.waiting);
+    nowKey = '';
 
     const which = !you && !screen ? 'join' : view.phase === 'lobby' ? 'lobby' : view.phase === 'over' ? 'over' : 'play';
     for (const [name, s] of Object.entries(sections)) s.hidden = name !== which;
@@ -654,7 +667,7 @@ export function mount(root, app) {
       setText($('[data-card-right]'), R);
       $('.ends').dataset.len = len <= 11 ? 's' : len <= 26 ? 'm' : 'l';
       setCap();
-      fitEnds(); spread();
+      fitEnds(); spread(); fitNow();
       el.dial.dataset.hit = view.phase === 'reveal' && !opening ? String(r.result.points || 0) : '';
       $('[data-swapped]').hidden = !(you && you.role === 'giver' && view.phase === 'clue' && r.swapped);
       if (screen) {
