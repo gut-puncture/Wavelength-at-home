@@ -34,7 +34,7 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 | Needle | hollow while the guess can move, solid once locked |
 | Lock | cream arcs close in from both ends; the button fills with night left to right |
 | Bet | the side not picked goes dark |
-| Main action | filled leaflet, corners 30 8 30 8 px, 60 px tall; Left mirrors Right |
+| Main action | filled leaflet, corners 30 8 30 8 px, 56 to 68 px tall; Next sits right, every other action left |
 | Other actions | underlined words, 48 px tall |
 | Name box | 34 px Fraunces on a 3 px line |
 | Score | name, score, colon, score, name; acting team cream, other dusk |
@@ -45,6 +45,6 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 
 ## Layout
 
-Phone, top to bottom: score, dial, caption, card ends, sentence, action, end game.
-Big screen: score; card ends at the feet of the dial; result under it; sentence at the bottom.
+Phone, top to bottom: score, sky for the name flags (takes all spare height), dial, caption, card ends, sentence, action, bottom row (swap card, end game, skip my turn, each in a fixed place).
+Big screen: score; card ends standing on the ground line at the feet of the dial; result under it; sentence at the bottom.
 Checked by `npm run play` at 320x568, 360x800, 390x844, 430x932, 1366x768, 1920x1080.

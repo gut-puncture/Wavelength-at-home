@@ -51,7 +51,6 @@ const TEMPLATE = `
   <p class="cap" data-cap></p>
   <div class="ends"><span class="end l" data-card-left></span><span class="end r" data-card-right></span></div>
   <div class="actions" data-actions>
-    <div class="alts"><button class="link" data-do="swap_card">Swap this card</button><button class="link" data-do="skip_me">Skip my turn</button></div>
     <button class="btn" data-do="clue_given">I’ve said my clue</button>
     <button class="btn" data-do="skip_turn">Skip this turn</button>
     <button class="btn" data-do="pass">Pass to the next person</button>
@@ -73,7 +72,11 @@ const TEMPLATE = `
   </div>
 </section>
 
-<button class="link quiet" data-end hidden><span>Hold to end game</span><i class="fill"></i></button>
+<div class="foot">
+  <button class="link" data-do="swap_card">Swap card</button>
+  <button class="link quiet" data-end hidden><span>Hold to end game</span><i class="fill"></i></button>
+  <button class="link" data-do="skip_me">Skip my turn</button>
+</div>
 <button class="link sound" data-sound hidden>Turn sound on</button>
 <div class="overlay" data-endhold hidden><p data-endhold-text></p><i class="fill"></i></div>
 <div class="overlay" data-conn hidden><p data-conn-text></p></div>
@@ -124,7 +127,7 @@ function flower(g, target, swellMax, open) {
   const a = pointAt(target, g, g.r * 0.3), b = pointAt(target, g, g.r * 1.0);
   return s + `<line class="exact" x1="${f1(a.x)}" y1="${f1(a.y)}" x2="${f1(b.x)}" y2="${f1(b.y)}"/></g>`;
 }
-const ground = (g) => `<line class="baseline" x1="${f1(g.cx - g.r)}" y1="${f1(g.cy)}" x2="${f1(g.cx + g.r)}" y2="${f1(g.cy)}"/>`;
+const ground = (g, pad = 0) => `<line class="baseline" x1="${f1(g.cx - g.r - pad)}" y1="${f1(g.cy)}" x2="${f1(g.cx + g.r + pad)}" y2="${f1(g.cy)}"/>`;
 function wedge(g, from, to, r0, r1) {
   from = Math.max(0, from); to = Math.min(DIAL_MAX, to);
   const a = pointAt(from, g, r1), b = pointAt(to, g, r1), c = pointAt(to, g, r0), d = pointAt(from, g, r0);
@@ -167,29 +170,22 @@ export function mount(root, app) {
     return Math.max(1, v.players.filter((p) => p.id !== r.giver && (v.mode !== 'teams' || p.team === r.team)).length);
   }
   function measure(force) {
-    const w = el.dial.clientWidth;
-    if (!w) return;
-    const n = guessers(), clue = !!app.view && app.view.phase === 'clue';
-    const u = innerHeight / 100, plateH = el.probe.offsetHeight;
-    if (!screen) { // as tall as the dome and its flags need; shorter only when the phone is
-      const rows = Math.min(innerHeight < 620 ? 3 : 6, n), basis = f1(22 + 4 + rows * (plateH + 3) + (w - 2 * 20) / 2 + 15) + 'px';
-      if (el.dial.style.flexBasis !== basis) el.dial.style.flexBasis = basis;
-    }
-    const h = el.dial.clientHeight;
-    if (!h) return;
-    const key = [w, h, n, clue, plateH].join('/');
+    const w = el.dial.clientWidth, h = el.dial.clientHeight;
+    if (!w || !h) return;
+    const n = guessers(), u = innerHeight / 100, plateH = el.probe.offsetHeight;
+    const key = [w, h, n, plateH].join('/');
     if (key === sizeKey && !force) return;
     sizeKey = key; underKey = ''; lockKey = '';
+    // rows: how many flags must be able to fly one above another; the dome takes all the room that leaves
     M = screen
-      ? { dot: 1.5 * u, mine: 1.5 * u, clear: 3.2 * u, inset: 5 * u, base: 2.2 * u, edge: 1 * u, rows: Math.min(4, Math.max(2, Math.ceil(n / 2) + 1)), plateH, rowH: plateH + 0.4 * u }
-      : { dot: 9, mine: 12, clear: 22, inset: 20, base: 15, edge: 8, rows: Math.min(innerHeight < 620 ? 3 : 6, n), plateH, rowH: plateH + 3 };
-    M.sky = M.clear + 4 + M.rows * M.rowH;
+      ? { dot: 1.5 * u, mine: 1.5 * u, clear: 3.2 * u, inset: 3 * u, base: 2.2 * u, edge: 1 * u, rows: Math.min(4, Math.max(2, Math.ceil(n / 2) + 1)), plateH, rowH: plateH + 0.4 * u }
+      : { dot: 9, mine: 12, clear: 22, inset: 14, base: 15, edge: 8, rows: Math.min(n, h < 300 ? 2 : 3), plateH, rowH: plateH + 3 };
     const hh = h;
     W = w; H = hh;
-    const h2 = hh;
-    const sky = clue ? M.clear + 4 : M.sky; // no flags fly before the clue: a short phone gives that room to the dome
-    const r = Math.max(48, Math.min((w - 2 * M.inset) / 2, h2 - sky - M.base));
+    const tall = hh - (M.clear + 4 + M.rows * M.rowH) - M.base; // the radius the height allows
+    const r = Math.max(48, Math.min((w - 2 * M.inset) / 2, tall));
     G = { cx: w / 2, cy: hh - M.base, r };
+    if (screen) root.style.setProperty('--dialw', f1(2 * (Math.max(48, tall) + M.inset) + 1) + 'px'); // the column hugs the dome, so the card ends stand at its feet
     el.dial.style.setProperty('--cx', f1(G.cx) + 'px');
     el.dial.style.setProperty('--cy', f1(G.cy) + 'px');
     el.dial.style.setProperty('--r', f1(G.r) + 'px');
@@ -214,7 +210,7 @@ export function mount(root, app) {
     if (key === underKey) return;
     underKey = key;
     const g = G;
-    let s = ground(g) + crown(g);
+    let s = ground(g, screen ? M.inset : 0) + crown(g);
     if (target !== undefined) s += flower(g, target, M.clear - M.dot - 3, bloom);
     bloom = false; targetShown = target !== undefined;
     el.under.innerHTML = s;
@@ -322,11 +318,17 @@ export function mount(root, app) {
     }
     if (hidden && top) { // more names than the room above the dial holds: the top plate becomes a count
       if (!more) { more = document.createElement('span'); more.className = 'plate more'; el.plates.append(more); }
-      const m = markerEls.get(top.id);
-      m.plate.style.visibility = 'hidden';
+      markerEls.get(top.id).plate.style.visibility = 'hidden';
       setText(more, `+${hidden + 1} more`);
       more.hidden = false;
-      more.style.transform = `translate(${f1(Math.max(M.edge, Math.min(W - M.edge - more.offsetWidth, top.L)))}px,${f1(top.T)}px)`;
+      const mw = more.offsetWidth, L = Math.max(M.edge, Math.min(W - M.edge - mw, top.L));
+      let count = hidden + 1;
+      for (const s of spots) { // a wider count takes in any name it would cover
+        if (s === top || s.T < 0 || s.L >= L + mw + 2 || s.L + s.w <= L - 2 || s.T >= top.T + M.plateH + 2 || s.T + M.plateH <= top.T - 2) continue;
+        markerEls.get(s.id).plate.style.visibility = 'hidden'; markerEls.get(s.id).stem.style.display = 'none'; count += 1;
+      }
+      setText(more, `+${count} more`);
+      more.style.transform = `translate(${f1(L)}px,${f1(top.T)}px)`;
     } else if (more) more.hidden = true;
 
     const n = view.round.guess !== null ? view.round.guess : app.needle();
@@ -448,8 +450,8 @@ export function mount(root, app) {
     const r = view.round, teams = view.mode === 'teams';
     if (view.phase === 'reveal') {
       const res = r.result, other = r.team === 'A' ? 'B' : 'A';
-      let h = `<span class="won"><i class="sw p${res.points || 0}"></i><b class="num">${res.points ? '+' + res.points : '0'}</b><span>${teams ? esc(view.teams[r.team].name) : res.points ? 'for everyone' : 'missed'}</span></span>`;
-      if (r.bet) h += `<span class="bet">${esc(view.teams[other].name)} bet ${r.bet.side}: ${res.betWon ? '+1' : 'wrong'}</span>`;
+      let h = `<span class="won"><i class="sw p${res.points || 0}"></i><b class="num">${res.points ? '+' + res.points : '0'}</b><span>${teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone'}</span></span>`;
+      if (r.bet) h += `<span class="bet">${esc(view.teams[other].name)} bet ${r.bet.side} and ${res.betWon ? 'scored 1' : 'missed'}.</span>`;
       return h;
     }
     if (r.target !== undefined) return '<span class="key"><i class="sw p4"></i>4<i class="sw p3"></i>3<i class="sw p2"></i>2 points. Aim at the line.</span>';

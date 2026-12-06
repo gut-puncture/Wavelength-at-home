@@ -306,6 +306,31 @@ export function layoutFaults() {
     if (a.marker && b.marker) continue; // two people who agree stand on the same spot; their names must still be apart
     if (hit(a.b, b.b)) out.push(`${a.name} and ${b.name} overlap`);
   }
+  // the real lines of words: none may spill out of its own box, and no two may touch
+  const lines = [], touching = new Set();
+  for (const t of things) {
+    if (t.marker || t.el.tagName === 'text' || /^(INPUT|IMG)$/.test(t.el.tagName)) continue;
+    const box = t.el.getBoundingClientRect(), sc = scroller(t.el), clip = sc && sc.getBoundingClientRect(), inline = getComputedStyle(t.el).display === 'inline';
+    let spilled = false;
+    for (const n of t.el.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const r = document.createRange(); r.selectNodeContents(n);
+      for (const q of r.getClientRects()) {
+        if (q.width < 1) continue;
+        const mid = (q.top + q.bottom) / 2;
+        if (clip && (mid < clip.top || mid > clip.bottom)) continue;
+        if (!spilled && !inline && (mid < box.top - 1 || mid > box.bottom + 1 || q.left < box.left - 1.5 || q.right > box.right + 1.5)) { spilled = true; out.push(`${t.name} spills out of its own box`); }
+        const pad = (q.bottom - q.top) * 0.22; // the letters themselves, without the air above and below a line
+        lines.push({ el: t.el, name: t.name, b: { left: q.left, right: q.right, top: q.top + pad, bottom: q.bottom - pad } });
+      }
+    }
+  }
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const a = lines[i], b = lines[j];
+    if (a.el === b.el || !hit(a.b, b.b)) continue;
+    const k = a.name + '|' + b.name;
+    if (!touching.has(k)) { touching.add(k); out.push(`the words of ${a.name} and ${b.name} touch`); }
+  }
   // the needle against everything on the dial that carries words; each name's line against other names
   const dial = scope.querySelector('[data-dial]'), needle = dial && scope.querySelector('[data-needle]');
   if (dial && shown(dial)) {
