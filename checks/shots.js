@@ -1,5 +1,5 @@
 // Stages the dial screen in the real game and photographs it, once per look.
-// node checks/shots.js bloom canopy leaf      -> .work/shots/directions/<look>-*.png
+// node checks/shots.js gulmohar plain        -> .work/shots/directions/<look>-*.png
 // One game of ten: four guessers' markers, the needle, the lock half filled, then the reveal.
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
