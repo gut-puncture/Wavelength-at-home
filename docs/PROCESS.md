@@ -35,16 +35,17 @@ While Shailesh is away, the builder keeps going on work his answer cannot change
 
 The main test is the person-like run: it drives the real app the way a person does, with real taps, slides and holds on a phone browser.
 
-> Slot: the person-like run is being designed separately. When it exists, its command and rules go here.
+Command: `node checks/person/run.js` (about 2 minutes: 3 seats, 4 rounds, on Safari's engine and on Chrome). Options: `--seats 4`, `--rounds 8`, `--seed 2`, `--engine webkit`, `--say`, `--style "palm on the edge"`. First time only: `npx playwright-core install webkit` (320 MB). The generic method is the `person-like-testing` skill.
 
-Whatever form it takes, these hold:
-
-- It sees only the screen. It never asks the code where a control is or when it is ready.
-- An action that does nothing is a failure the first time. No silent retries.
-- It runs on the browsers people have, including iPhone Safari's engine.
-- One person can play several seats, change their mind, and miss.
-
-Until it exists, the builder plays one full game by hand in a browser at phone size before each of Shailesh's tries, and his tries are the test.
+- One scripted person plays every seat, reading each screen's words to decide what to do.
+- They find a button by its words and the dial by its picture, and touch near the middle, not the centre. They never ask the code.
+- Every touch is a real down, slide and up in real time. A hold lasts until the screen moves on.
+- A touch that changes nothing is a fault the first time, saved with a picture in `checks/out/person/`. The run carries on and exits 1.
+- The person has habits: lets go early, changes their mind, overshoots, rests a thumb or the holding hand on the screen, slides off the edge, sweeps over words, fiddles while waiting.
+- After each gesture it checks for accidents: selected text, a scrolled or zoomed page.
+- It reports feel as numbers for a person to judge: touch to visible change, hold length, controls under 44 px or closer than 8 px.
+- Playwright's WebKit is not iPhone Safari. It cannot see the long-press callout, a touch the system takes, or Safari's bars. Shailesh's tries cover those, or the same run on his iPhone by cable (`safaridriver`).
+- When a person finds a fault it missed, add the habit that would have found it, and nothing else.
 
 The robot run (`npm run play`) stays as the check that the game never gets stuck when phones sleep, drop or rejoin. Use the quick form while working and the full form once, at step 5. If a run fails and the cause is not found in ten minutes, decide whether the check or the product is wrong before running it again. Add a check only for a bug that reached a person.
 
