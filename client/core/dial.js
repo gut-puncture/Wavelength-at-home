@@ -15,9 +15,9 @@ export function pointAt(value, g, radius = g.r) {
 }
 
 // A touch can end without the page ever being told (iPhone: the phone locks, a call comes in, the
-// system takes the gesture). So no control ever waits for an old finger: a fresh first touch always
-// takes over (a second finger laid beside a working one does not), the end of a touch is heard on
-// the whole window, and leaving the page ends it too.
+// system takes the gesture), and the hand holding the phone often rests a thumb or palm on the glass.
+// So no control ever waits for an old finger: the newest finger always wins, the end of a touch is
+// heard on the whole window, and leaving the page ends everything.
 function onLeave(stop) {
   addEventListener('blur', stop);
   addEventListener('pagehide', stop);
@@ -34,23 +34,42 @@ function ownTouch(el) {
 // so the look can move the marker before the very next frame is drawn.
 export function attachDrag(el, { geometry, enabled, onValue, onEnd }) {
   ownTouch(el);
-  let finger = null;
+  // Every finger down on the dial, and where it was when it last led (or landed). The marker follows
+  // the newest finger. An older finger still down takes it back only by really moving, so a resting
+  // palm that trembles never pulls the marker away, and a finger that was never lifted (as far as
+  // the page knows) costs nothing.
+  const TAKE_BACK = 14; // px
+  const down = new Map();
+  let lead = null;
   // The dial's place on the glass is read at every touch event, so even if the page shifts
   // mid-drag the marker stays under the finger.
   const at = (e) => onValue(valueAt(e.clientX, e.clientY, geometry()));
-  const stop = () => { if (finger === null) return; finger = null; if (onEnd) onEnd(); };
+  const stop = () => { down.clear(); if (lead === null) return; lead = null; if (onEnd) onEnd(); };
   el.addEventListener('pointerdown', (e) => {
-    if (!enabled() || (e.pointerType === 'mouse' && e.button !== 0) || (finger !== null && !e.isPrimary)) return;
-    finger = e.pointerId;
-    try { el.setPointerCapture(finger); } catch { /* pointer already gone */ }
+    if (!enabled() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.isPrimary) down.clear();               // a first finger: whatever the page still remembers is gone
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lead = e.pointerId;
+    try { el.setPointerCapture(lead); } catch { /* pointer already gone */ }
     e.preventDefault();
     at(e);
   });
   addEventListener('pointermove', (e) => {
-    if (e.pointerId !== finger) return;
-    if (enabled()) at(e); else stop();           // the guess was locked under the finger: the marker stays where it was
+    const was = down.get(e.pointerId);
+    if (!was) return;
+    if (!enabled()) return stop();               // the guess was locked under the finger: the marker stays where it was
+    if (e.pointerId !== lead) {
+      if (Math.hypot(e.clientX - was.x, e.clientY - was.y) < TAKE_BACK) return;
+      lead = e.pointerId;
+    }
+    was.x = e.clientX; was.y = e.clientY;
+    at(e);
   });
-  const end = (e) => { if (e.pointerId === finger) stop(); };
+  const end = (e) => {
+    if (!down.delete(e.pointerId) || e.pointerId !== lead) return;
+    lead = null;                                 // a finger still resting takes the marker only by moving
+    if (onEnd) onEnd();
+  };
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
   onLeave(stop);
@@ -64,8 +83,8 @@ export function attachHold(el, { enabled, down, up }) {
   let finger = null;
   const stop = () => { if (finger === null) return; finger = null; el.classList.remove('held'); up(); };
   el.addEventListener('pointerdown', (e) => {
-    if (!enabled() || (e.pointerType === 'mouse' && e.button !== 0) || (finger !== null && !e.isPrimary)) return;
-    finger = e.pointerId;
+    if (!enabled() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    finger = e.pointerId;                        // the newest finger on the button is the one holding it
     try { el.setPointerCapture(finger); } catch { /* pointer already gone */ }
     e.preventDefault();
     el.classList.add('held');
