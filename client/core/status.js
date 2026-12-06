@@ -55,7 +55,7 @@ function describeNow(view, app) {
   if (view.endHold) {
     return you && view.endHold.by === you.id
       ? { text: 'Keep holding to end the game.', waiting: false }
-      : { text: `${nameOf(view, view.endHold.by)} is ending the game. Tap anywhere to stop them.`, waiting: false };
+      : { text: `${nameOf(view, view.endHold.by)} is ending the game. ${screen || !you ? 'Tap any phone in the game to stop them.' : 'Tap anywhere to stop them.'}`, waiting: false };
   }
   if (!you && !screen) {
     if (view.seatMoved) return { text: `${view.seatMoved}’s seat is now on another phone. To play on this one, join with a different name.`, waiting: false };

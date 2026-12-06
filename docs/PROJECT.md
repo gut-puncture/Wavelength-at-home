@@ -48,10 +48,10 @@ There is no host. Anyone starts the game; the next clue giver starts each round.
 | clue | skip_turn | clue giver | every guesser long away | Next turn begins (no points) |
 | clue | clue_given | clue giver | a guesser is here | The giver goes to the back of the team's line. Go to **guess** |
 | guess | marker | a guesser | | Their marker moves. Moving 1.0 or more during a hold cancels the hold |
-| guess | hold / release | a guesser | at least one marker counts | Held for 1.5 s by at least one person the whole time: the needle is locked. Two teams and a bettor is here: go to **bet**. Otherwise: **reveal** |
+| guess | hold / release | a guesser | at least one marker counts | Held for 0.8 s by at least one person the whole time: the needle is locked. Two teams and a bettor is here: go to **bet**. Otherwise: **reveal** |
 | guess | skip_turn | any player | every guesser long away | Next turn begins (no points) |
 | bet | pick | other team | | The team's bet becomes left or right. Changing side cancels a hold |
-| bet | hold / release | other team | a side is picked | Held 1.5 s: go to **reveal** |
+| bet | hold / release | other team | a side is picked | Held 0.8 s: go to **reveal** |
 | bet | reveal_now | guessing team | 20 s have passed, or every bettor long away | Go to **reveal** with no bet |
 | reveal | next | the next clue giver; anyone if that person is long away | 2.5 s after the reveal | Game decided: go to **over**. Otherwise next round: **clue**, given by the first in the team's line whose phone is here (anyone passed over keeps their place) |
 | over | again | any player | 2 or more here | New game, same teams, other team first. Go to **clue** |
@@ -143,7 +143,7 @@ Each step says what the person sees and does. Failure cases follow each flow.
 
 1. During the clue: "Waiting for Rohan to say a clue out loud." You see the card.
 2. After the clue: "Where does Rohan's clue point? Drag on the dial to place your marker." Your marker follows your finger at once. You see teammates' markers move and the needle resting at the middle one.
-3. "Argue it out. When the needle sits right, anyone presses and holds Lock." A bar fills on every phone for 1.5 seconds. Anyone moving their marker by 1.0 or more cancels it; a resting finger's tremble does not. Two people can hold together.
+3. "Argue it out. When the needle sits right, anyone presses and holds Lock." A bar fills on every phone for 0.8 seconds. Anyone moving their marker by 1.0 or more cancels it; a resting finger's tremble does not. Two people can hold together.
 4. Locked. With two teams you wait for the other team's bet.
 
 - You leave mid-guess: your marker stops counting after 10 seconds and counts again when you return.
@@ -154,7 +154,7 @@ Each step says what the person sees and does. Failure cases follow each flow.
 
 1. During the clue and guess you watch the same dial live. "Team X is guessing. You bet next."
 2. After the lock: "Is the real target left or right of their needle? Tap one." The team shares one bet; the last tap wins and shows on every teammate's phone.
-3. Anyone on the team presses and holds Lock for 1.5 seconds. Tapping the other side cancels the hold.
+3. Anyone on the team presses and holds Lock for 0.8 seconds. Tapping the other side cancels the hold.
 
 - Nobody on your team is here at the lock: the bet is skipped.
 - Your team does nothing for 20 seconds: the guessing team gets "Reveal without their bet".
@@ -197,14 +197,14 @@ Everyone is one team. The clue giver rotates through all players; the others gue
 
 ### Ending early
 
-Any phone: press and hold "Hold to end game" for 3 seconds. Every other phone shows "<name> is ending the game. Tap anywhere to stop them." One tap cancels.
+Any phone: press and hold "Hold to end game" for 3 seconds. Every other phone shows "<name> is ending the game. Tap anywhere to stop them." One tap cancels. The big screen says "Tap any phone in the game to stop them."
 
 ## Delight
 
 | Moment | What people should feel | What the product does |
 |---|---|---|
 | **The reveal** (the one bold moment) | A gasp, then blame: "Priya was RIGHT and we ignored her" | The target opens at the same instant on every phone and the big screen, with everyone's named markers still on the dial and the closest one marked. Sound from the big screen, a buzz on Android phones. All the look's boldness is spent here |
-| The lock | A drumroll; a dare to object | 1.5 s hold, filling on every phone at once; anyone can break it by moving |
+| The lock | A drumroll; a dare to object | 0.8 s hold, filling on every phone at once; anyone can break it by moving |
 | The shared dial | "Why is Rohan all the way over there?" | Your marker is under your finger instantly; everyone else's move live |
 | Joining | "That was it?" | Scan, name, in. Your name appears on the big screen |
 | Again | Nobody asks "how do we restart" | One tap, same teams |
@@ -291,7 +291,7 @@ Old code: deleted. Only the card list survived.
 | 6 | Two servers, hard-coded port | One server; pages find it from their own address; the terminal prints the link and QR code |
 | 7 | Target sent to every phone | Rule 1; each screen gets its own view. Robot: every message every phone receives is checked |
 | 8 | Clue giver could vote | Rule 2 in the table. Robot case |
-| 9 | Anyone could lock with nothing placed | Rule 3 and the 1.5 s hold. Robot case |
+| 9 | Anyone could lock with nothing placed | Rule 3 and the 0.8 s hold. Robot case |
 | 10 | Anyone could skip the reveal or reset the game | The `next` and end-game rows. Robot case |
 | 11 | Game could start with one per team | The `start` row. Robot case |
 | 12 | No input checks | Names cleaned and cut; markers must be whole numbers 0 to 1000; junk ignored. Robot case |

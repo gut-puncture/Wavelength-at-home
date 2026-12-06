@@ -441,7 +441,8 @@ export function setOnline(s, p, on, now) {
 export function tick(s, ctx) {
   let changed = false;
   if (s.hold && ctx.now >= s.hold.endAt) {
-    if (s.hold.kind === 'guess' && s.phase === 'guess') lockGuess(s, ctx);
+    // the only marker's phone may have gone away during the hold: with nothing to lock, the hold just ends
+    if (s.hold.kind === 'guess' && s.phase === 'guess') { if (Object.keys(countedMarkers(s, ctx.now)).length) lockGuess(s, ctx); else s.hold = null; }
     else if (s.hold.kind === 'bet' && s.phase === 'bet') reveal(s, ctx);
     else s.hold = null;
     changed = true;

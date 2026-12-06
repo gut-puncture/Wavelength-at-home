@@ -169,6 +169,7 @@ export function mount(root, app) {
   let more = null;             // the "+N" plate, made when first needed
 
   // ----- the dial's size on this screen -----
+  const sidePad = () => parseFloat(getComputedStyle(root).paddingLeft) || 0;
   function guessers() {
     const v = app.view, r = v && v.round;
     if (!r) return 1;
@@ -178,13 +179,14 @@ export function mount(root, app) {
     const w = el.dial.clientWidth, h = el.dial.clientHeight;
     if (!w || !h) return;
     const n = guessers(), u = innerHeight / 100, plateH = el.probe.offsetHeight;
-    const key = [w, h, n, plateH].join('/');
+    const pad = sidePad(); // the crown stands in the same column as the words
+    const key = [w, h, n, plateH, pad].join('/');
     if (key === sizeKey && !force) return;
     sizeKey = key; underKey = ''; lockKey = '';
     // rows: how many flags must be able to fly one above another; the dome takes all the room that leaves
     M = screen
       ? { dot: 1.5 * u, mine: 1.5 * u, clear: 3.2 * u, inset: 3 * u, base: 2.2 * u, edge: 1 * u, rows: Math.min(4, Math.max(2, Math.ceil(n / 2) + 1)), plateH, rowH: plateH + 0.4 * u }
-      : { dot: 9, mine: 12, clear: 22, inset: 14, base: 15, edge: 8, rows: Math.min(n, h < 300 ? 2 : 3), plateH, rowH: plateH + 3 };
+      : { dot: 9, mine: 12, clear: 22, inset: pad, base: 15, edge: 8, rows: Math.min(n, h < 300 ? 2 : 3), plateH, rowH: plateH + 3 };
     const hh = h;
     W = w; H = hh;
     const tall = hh - (M.clear + 4 + M.rows * M.rowH) - M.base; // the radius the height allows
@@ -240,7 +242,7 @@ export function mount(root, app) {
     const key = [$('.end.l').textContent, $('.end.r').textContent, innerWidth, innerHeight, n, plateH].join('|');
     if (key === spreadKey && !force) return;
     spreadKey = key;
-    const need = (w - 28) / 2 + 15 + 26 + Math.min(n, 3) * (plateH + 3);
+    const need = (w - 2 * sidePad()) / 2 + 15 + 26 + Math.min(n, 3) * (plateH + 3);
     const set = (grow, air) => { root.style.setProperty('--grow', grow.toFixed(2)); root.style.setProperty('--air', f1(air) + 'px'); fitEnds(true); };
     set(0, 0);
     const grow = Math.max(0, Math.min(1, (el.dial.clientHeight - need) / 120));

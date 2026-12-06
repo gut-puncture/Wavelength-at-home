@@ -43,7 +43,11 @@ export function createApp() {
     // My own marker is mine: once I have moved it this round, my copy wins over the laptop's echo.
     if (!r) { ownSeq = -1; ownValue = null; }
     else if (ownSeq !== r.seq) { ownSeq = r.seq; ownValue = me && me in r.markers ? r.markers[me] : null; }
-    else if (me && ownValue !== null && view.phase === 'guess') app.markers.set(me, ownValue);
+    else if (me && ownValue !== null && view.phase === 'guess') {
+      app.markers.set(me, ownValue);
+      // The laptop does not have it (it was sent as the Wi-Fi dropped): send it again.
+      if (r.markers[me] !== ownValue && !sendTimer && view.you.role === 'guesser') sendTimer = setTimeout(sendMove, MOVE_SEND_MS);
+    }
     if (view.phase === 'reveal' && !(prev && prev.phase === 'reveal' && prev.round.seq === r.seq)) {
       app.marks.reveal = Date.now();
       emit('fx', 'reveal', r.result);

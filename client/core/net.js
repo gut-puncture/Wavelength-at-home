@@ -1,6 +1,6 @@
 // The line to the laptop. Reconnects by itself; driven by events, so a quiet waiting screen runs no timers.
 export function connect({ hello, onMessage, onStatus }) {
-  let ws = null, tries = 0, retryTimer = null, checkTimer = null, pingN = 0, closed = false;
+  let ws = null, tries = 0, retryTimer = null, checkTimer = null, pingN = 0, closed = false, heard = 0;
   const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
 
   function open() {
@@ -15,7 +15,7 @@ export function connect({ hello, onMessage, onStatus }) {
       if (document.visibilityState === 'hidden') sock.send('{"t":"vis","on":false}');
       onStatus('open');
     };
-    sock.onmessage = (e) => { clearTimeout(checkTimer); checkTimer = null; onMessage(e.data); };
+    sock.onmessage = (e) => { heard = Date.now(); clearTimeout(checkTimer); checkTimer = null; onMessage(e.data); };
     sock.onclose = sock.onerror = () => {
       if (sock !== ws || retryTimer) return;
       onStatus('lost');
@@ -36,6 +36,9 @@ export function connect({ hello, onMessage, onStatus }) {
     if (on) check();
   });
   addEventListener('online', check);
+  // A line can die without a word while the screen stays on. A touch on a screen that has heard nothing
+  // for a while asks first, so nobody keeps pressing a picture of the past. No timer runs on a quiet screen.
+  addEventListener('pointerdown', () => { if (Date.now() - heard > 5000 && !checkTimer && !retryTimer) check(); }, true);
   addEventListener('pageshow', (e) => { if (e.persisted) check(); });
   open();
   return {
