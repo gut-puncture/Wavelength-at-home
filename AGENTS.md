@@ -35,4 +35,4 @@ Security is light on purpose: home Wi-Fi, no accounts, nothing stored about anyo
 ## Where things live
 
 - `shared/`: numbers and arithmetic used by both sides. `server/`: the one server and the game. `client/core/`: phone logic. `client/look/gulmohar/`: the look (`plain/` is the bare placeholder). `cards/`: the two decks, one card per line. `checks/`: the two standing checks.
-- `docs/PROJECT.md`: what was agreed and why. `docs/STATUS.md`: where things stand; rewrite it when they change. `docs/PROCESS.md`: how we work; read it before building. `docs/ASTRA_BRIEF_TEMPLATE.md`, `docs/CODEX.md`: speed work through Codex.
+- `docs/PROJECT.md`: what was agreed and why. `docs/STATUS.md`: where things stand; rewrite it when they change. `docs/PROCESS.md`: how we work; read it before building.
