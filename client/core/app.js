@@ -3,6 +3,7 @@
 import { MOVE_SEND_MS } from '/shared/config.js';
 import { needle } from '/shared/rules.js';
 import { connect } from './net.js';
+import { askIfSeat } from './claim.js';
 
 function phoneSecret() {
   const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -83,7 +84,7 @@ export function createApp() {
       else if (msg.t === 'no') {
         const cb = waiting.get(msg.n);
         waiting.delete(msg.n);
-        if (cb) cb(msg.why);
+        if (cb) cb(msg.why, msg);
         emit('refused', msg.why);
       }
     },
@@ -106,7 +107,13 @@ export function createApp() {
     quietFrom = performance.now();
     return app.do(move, args);
   };
-  app.join = (name, onRefused) => { waiting.set(++doN, onRefused); net.send(JSON.stringify({ t: 'join', name, n: doN })); };
+  // Join with a name. A name whose seat's phone is away is never taken silently: the laptop
+  // refuses with 'seat_away' and the join screen asks "Is that you?" (claim.js); yes joins with claim.
+  app.join = (name, onRefused, claim = false) => {
+    waiting.set(++doN, (why, msg) => (why === 'seat_away' ? askIfSeat(app, msg.name || name, onRefused) : onRefused && onRefused(why)));
+    net.send(JSON.stringify({ t: 'join', name, n: doN, claim }));
+  };
+  app.hush = () => { quietFrom = performance.now(); }; // new buttons appeared: hold taps off for a moment
 
   // Move my marker: drawn here at once, sent to the laptop at most every MOVE_SEND_MS.
   app.moveMarker = (v) => {

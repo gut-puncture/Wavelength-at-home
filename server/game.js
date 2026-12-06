@@ -9,11 +9,12 @@ import {
 import { needle, pointsFor, betWins, cleanName, validMarker } from '../shared/rules.js';
 
 // Funny and neutral: food, habits, school. Never a city, region, language or community.
+// Never anything that reads like a status line ("Typing…", "Five More Minutes"): the name starts sentences such as "<team> is guessing".
 const TEAM_NAME_PAIRS = [
   ['Chai Gang', 'Coffee Gang'], ['Team Jugaad', 'Team Bindaas'], ['Samosa Squad', 'Jalebi Gang'],
-  ['Aloo Parathas', 'Paneer Tikkas'], ['Overthinkers', 'Underthinkers'], ['Snooze Button', 'Five More Minutes'],
+  ['Aloo Parathas', 'Paneer Tikkas'], ['Overthinkers', 'Underthinkers'], ['Nimbu Paani', 'Masala Soda'],
   ['Backbenchers', 'Frontbenchers'], ['Night Owls', 'Early Birds'], ['Maggi Lovers', 'Momo Lovers'],
-  ['Extra Cheese', 'No Onion'], ['Seen Zone', 'Typing…'], ['Window Seat', 'Aisle Seat'],
+  ['Extra Cheese', 'No Onion'], ['Pani Puri Gang', 'Bhel Puri Gang'], ['Window Seat', 'Aisle Seat'],
 ];
 
 const other = (t) => (t === 'A' ? 'B' : 'A');
@@ -29,7 +30,9 @@ export function createRoom(ctx) {
     total: 0, cardsPlayed: 0, roundNo: 0,
     afterHours: false, usedCards: [],
     gameNo: 0, seq: 0, firstTeam: null,
-    lastGiver: { A: 0, B: 0, all: 0 },
+    turns: { A: 0, B: 0 },   // clue turns each team has had this game, skipped ones included
+    line: [],                // player ids in clue-giving order; a team's line is its members in this order
+    moved: {},               // old phone secret -> name, for seats taken back on another phone
     round: null, hold: null, endHold: null, over: null,
   };
 }
@@ -37,6 +40,10 @@ export function createRoom(ctx) {
 // ---------- who is who ----------
 export const byId = (s, id) => s.players.find((p) => p.id === id) || null;
 export const bySecret = (s, secret) => s.players.find((p) => p.secret === secret) || null;
+export function byName(s, raw) {
+  const name = cleanName(raw, NAME_MAX);
+  return name ? s.players.find((p) => p.name.toLowerCase() === name.toLowerCase()) || null : null;
+}
 export const gone = (p, now) => !p || (!p.online && now - p.awaySince >= AWAY_GRACE_MS);
 const isActive = (s, p, seq = s.seq) => p.activeFrom <= seq;
 
@@ -76,34 +83,48 @@ function drawCard(s, ctx) {
 }
 const drawTarget = (ctx) => TARGET_MIN + Math.floor(ctx.rand() * (TARGET_MAX - TARGET_MIN + 1));
 
-// Whose turn to give the clue: the next person after the last giver, by seat,
-// preferring phones that are here. `exclude` is the giver being skipped.
-function pickGiver(s, team, seq, exclude = null) {
-  const key = s.mode === 'together' ? 'all' : team;
-  const list = s.players
-    .filter((p) => (s.mode === 'together' || p.team === team) && isActive(s, p, seq) && p.id !== exclude)
-    .sort((a, b) => a.seat - b.seat);
-  if (!list.length) return null;
-  const last = s.lastGiver[key];
-  const order = list.filter((p) => p.seat > last).concat(list.filter((p) => p.seat <= last));
-  return order.find((p) => p.online) || null;
+// Whose turn to give the clue: the first person in the team's line whose phone is here.
+// Giving a clue, or choosing to skip, sends you to the back of the line. Someone passed
+// over because their phone was away keeps their place, so they go first once they are back.
+function lineOf(s, team, seq) {
+  return s.line.map((id) => byId(s, id)).filter((p) => p && (s.mode === 'together' || p.team === team) && isActive(s, p, seq));
 }
+function pickGiver(s, team, seq, exclude = null) {
+  return lineOf(s, team, seq).find((p) => p.online && p.id !== exclude) || null;
+}
+const toBack = (s, id) => { s.line = s.line.filter((x) => x !== id).concat(id); };
 const nextTeam = (s) => (s.mode === 'together' ? null : s.round ? other(s.round.team) : s.firstTeam);
 // The person who starts the next round (and will give its clue).
 export function nextUp(s) {
   return pickGiver(s, nextTeam(s), s.seq + 1);
 }
 
+// Two teams: the game is decided once a team has the winning score, both teams have had
+// the same number of turns, and the scores differ.
+function decided(s) {
+  const a = s.teams.A.score, b = s.teams.B.score;
+  return Math.max(a, b) >= WIN_SCORE && a !== b && s.turns.A === s.turns.B;
+}
+// The turn that starts now evens the turns while a team has the winning score:
+// unless it ends level, the game ends after it.
+function isLastTurn(s, team) {
+  return s.mode === 'teams' && Math.max(s.teams.A.score, s.teams.B.score) >= WIN_SCORE && s.turns[team] === s.turns[other(team)];
+}
+
 function startRound(s, ctx, team) {
   s.seq += 1;
   s.roundNo += 1;
   s.hold = null;
-  const giver = pickGiver(s, team, s.seq);
-  if (giver) s.lastGiver[s.mode === 'together' ? 'all' : team] = giver.seat;
+  if (s.mode === 'teams') s.turns[team] += 1;
+  const line = lineOf(s, team, s.seq);
+  const giver = line.find((p) => p.online) || null;
   s.round = {
     seq: s.seq, team, giver: giver ? giver.id : null,
     card: drawCard(s, ctx), target: drawTarget(ctx), swapped: false,
     markers: {}, guess: null, bet: null, betAt: 0, result: null, revealAt: 0,
+    lastTurn: isLastTurn(s, team),
+    // who was due and did not give this clue, and why: 'away' (phone away) or 'chose' (Skip my turn)
+    skipped: giver && line[0] !== giver ? { id: line[0].id, why: 'away' } : null,
   };
   s.phase = 'clue';
 }
@@ -113,6 +134,7 @@ function startGame(s, ctx) {
   s.teams.A.score = 0; s.teams.B.score = 0;
   s.total = 0; s.cardsPlayed = 0; s.roundNo = 0;
   s.over = null; s.endHold = null; s.round = null;
+  s.turns = { A: 0, B: 0 };
   const online = s.players.filter((p) => p.online).length;
   s.mode = online >= 4 ? 'teams' : 'together';
   for (const p of s.players) p.activeFrom = 0;
@@ -121,20 +143,23 @@ function startGame(s, ctx) {
   startRound(s, ctx, nextTeam(s));
 }
 
-// The giver cannot or will not give this clue: the next teammate gets a new
-// card and target; if nobody else is here, the turn passes on.
-function passClue(s, ctx) {
-  const r = s.round;
-  const next = pickGiver(s, r.team, s.seq, r.giver);
+// The giver will not ('chose', Skip my turn) or cannot ('away') give this clue: the next
+// teammate here gets a new card and target; if nobody else is here, the turn passes on.
+// Choosing to skip sends you to the back of the line; being away keeps your place.
+function passClue(s, ctx, why) {
+  const r = s.round, from = r.giver;
+  if (why === 'chose') toBack(s, from);
+  const next = pickGiver(s, r.team, s.seq, from);
   if (!next) return skipTurn(s, ctx);
-  s.lastGiver[s.mode === 'together' ? 'all' : r.team] = next.seat;
   r.giver = next.id;
+  r.skipped = { id: from, why };
   r.card = drawCard(s, ctx);
   r.target = drawTarget(ctx);
   r.swapped = false;
 }
 function skipTurn(s, ctx) {
   s.roundNo -= 1; // a skipped turn is not a round anyone played
+  if (s.mode === 'teams' && decided(s)) return endGame(s, false); // it was the trailing team's last turn
   startRound(s, ctx, nextTeam(s));
 }
 
@@ -165,8 +190,7 @@ function reveal(s, ctx) {
     s.teams[r.team].score += points;
     if (betWon) s.teams[other(r.team)].score += 1;
   } else s.total += points;
-  const a = s.teams.A.score, b = s.teams.B.score;
-  const final = s.mode === 'teams' ? (Math.max(a, b) >= WIN_SCORE && a !== b) : s.cardsPlayed >= TOGETHER_CARDS;
+  const final = s.mode === 'teams' ? decided(s) : s.cardsPlayed >= TOGETHER_CARDS;
   r.result = { points, betWon, closest, final };
   r.revealAt = ctx.now + REVEAL_LEAD_MS;
   s.phase = 'reveal';
@@ -241,6 +265,7 @@ export const TABLE = {
         const q = byId(s, a.id);
         if (!q || q.online) return 'not_away';
         s.players = s.players.filter((x) => x !== q);
+        s.line = s.line.filter((id) => id !== q.id);
       },
     },
     start: { allow: (s) => startBlock(s) === null, run: (s, p, a, ctx) => startGame(s, ctx) },
@@ -252,14 +277,14 @@ export const TABLE = {
     },
     skip_me: {
       allow: (s, p) => role(s, p, 'giver') && !!pickGiver(s, s.round.team, s.seq, p.id),
-      run: (s, p, a, ctx) => passClue(s, ctx),
+      run: (s, p, a, ctx) => passClue(s, ctx, 'chose'),
     },
     // The giver's phone has been away a while: a teammate passes the turn on.
     // If no teammate is here, anyone may.
     pass: {
       allow: (s, p, now) => !role(s, p, 'giver') && gone(byId(s, s.round.giver), now)
         && (role(s, p, 'guesser') || !anyHere(withRole(s, 'guesser'))),
-      run: (s, p, a, ctx) => passClue(s, ctx),
+      run: (s, p, a, ctx) => passClue(s, ctx, 'away'),
     },
     // The giver is here but has nobody to guess for them.
     skip_turn: {
@@ -268,7 +293,7 @@ export const TABLE = {
     },
     clue_given: {
       allow: (s, p) => role(s, p, 'giver') && anyHere(withRole(s, 'guesser')),
-      run: (s) => { s.phase = 'guess'; },
+      run: (s, p) => { s.phase = 'guess'; toBack(s, p.id); },
     },
   },
   guess: {
@@ -367,15 +392,21 @@ export function setMarker(s, p, v, now) {
 }
 
 // ---------- joining and presence ----------
-export function join(s, secret, rawName, ctx) {
+// A name that belongs to a seat is never taken silently. Its phone is here: the name is taken.
+// Its phone is away: the joining phone is refused with 'seat_away' and asks "Is that you?";
+// only a join with claim = true takes the seat back (a phone that lost its storage).
+export function join(s, secret, rawName, ctx, claim = false) {
   if (typeof secret !== 'string' || secret.length < 16 || secret.length > 64) return 'bad_phone';
   const name = cleanName(rawName, NAME_MAX);
   if (!name) return 'name_bad';
   if (bySecret(s, secret)) return 'already_in';
-  const same = s.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  const same = byName(s, name);
   if (same) {
     if (same.online) return 'name_taken';
-    same.secret = secret; // a seat left behind is taken back by name (new phone, cleared browser)
+    if (claim !== true) return 'seat_away';
+    s.moved[same.secret] = same.name; // the old phone, if it comes back, is told where its seat went
+    delete s.moved[secret];
+    same.secret = secret;
     s.rev += 1;
     return null;
   }
@@ -383,6 +414,8 @@ export function join(s, secret, rawName, ctx) {
   const count = (t) => s.players.filter((p) => p.team === t).length;
   const team = count('A') === count('B') ? pick(['A', 'B'], ctx.rand) : count('A') < count('B') ? 'A' : 'B';
   const seat = s.nextSeat++;
+  delete s.moved[secret];
+  s.line.push('p' + seat); // a newcomer joins the back of the clue-giving line
   s.players.push({
     id: 'p' + seat, seat, secret, name, team, online: false, awaySince: ctx.now, closest: 0,
     activeFrom: playing(s) ? s.seq + 1 : 0, // joining mid-game: you play from the next round
@@ -432,6 +465,10 @@ export function nextDeadline(s, now) {
 
 // After the laptop restarts: nobody is connected yet and no hold survives.
 export function afterRestart(s, now) {
+  // a game saved by an earlier version of this file
+  s.turns ||= { A: 0, B: 0 };
+  s.moved ||= {};
+  s.line ||= s.players.slice().sort((a, b) => a.seat - b.seat).map((p) => p.id);
   for (const p of s.players) { p.online = false; p.awaySince = now; }
   s.hold = null; s.endHold = null;
   s.rev += 1;
@@ -440,7 +477,8 @@ export function afterRestart(s, now) {
 // ---------- what each screen is told ----------
 // The hidden target is included only for the clue giver, and for everyone once revealed.
 // `now` is the moment the room was last looked at for everyone, so all screens are told the same thing.
-export function viewFor(s, p, now) {
+// `secret` is the asking phone's; a phone whose seat was taken back elsewhere is told so.
+export function viewFor(s, p, now, secret = null) {
   const r = s.round;
   const you = p ? { id: p.id, name: p.name, team: p.team, role: roleOf(s, p) } : null;
   const canDo = {};
@@ -452,10 +490,14 @@ export function viewFor(s, p, now) {
       seq: r.seq, n: s.roundNo, team: r.team, giver: r.giver,
       card: { left: r.card.left, right: r.card.right }, swapped: r.swapped,
       markers: countedMarkers(s, now), guess: r.guess, bet: r.bet, betAt: r.betAt,
+      lastTurn: !!r.lastTurn, skipped: r.skipped || null,
     };
     if (s.phase === 'reveal') {
       round.target = r.target; round.result = r.result; round.revealAt = r.revealAt;
       round.nextUp = up ? up.id : null;
+      // the turn after this one will be the last (it evens the turns while a team has the winning score)
+      round.nextLast = !r.result.final && s.mode === 'teams' && Math.max(s.teams.A.score, s.teams.B.score) >= WIN_SCORE
+        && s.turns[other(r.team)] + 1 === s.turns[r.team];
     } else if (p && p.id === r.giver) round.target = r.target;
   }
   return {
@@ -466,5 +508,6 @@ export function viewFor(s, p, now) {
     round, hold: s.hold && { kind: s.hold.kind, by: s.hold.by, startAt: s.hold.startAt, endAt: s.hold.endAt },
     endHold: s.endHold, over: s.over, can: canDo,
     startBlock: s.phase === 'lobby' ? startBlock(s) : null,
+    seatMoved: !p && typeof secret === 'string' && Object.hasOwn(s.moved, secret) ? s.moved[secret] : null,
   };
 }

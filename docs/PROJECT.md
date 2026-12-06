@@ -34,7 +34,8 @@ There is no host. Anyone starts the game; the next clue giver starts each round.
 
 | State | Move | Who may | When | What happens |
 |---|---|---|---|---|
-| lobby | join | a phone with no seat | name is usable; fewer than 12 players | Seat on the smaller team (random if level) |
+| lobby | join | a phone with no seat | name is usable; fewer than 12 players | Seat on the smaller team (random if level), at the back of the clue-giving line |
+| any | join, same name | a phone with no seat | the name belongs to a seat | That seat's phone here: refused ("add a letter"). Away: the phone asks "<name> is already in this game. Is that you?" Yes (`claim`) takes the seat back and its old phone, if it returns, is told where the seat went; No asks for a different name |
 | lobby | move_player | any player | | That player goes to the other team |
 | lobby | shuffle | any player | | Teams are dealt again at random |
 | lobby | team_name | any player | name is usable | Team renamed |
@@ -42,17 +43,17 @@ There is no host. Anyone starts the game; the next clue giver starts each round.
 | lobby | remove | any player | the target is away | Their seat is deleted |
 | lobby | start | any player | 2 or more here; with 4 or more here, each team has 2 here | New game. 4 or more here: two teams. 2 or 3: everyone together. Go to **clue** |
 | clue | swap_card | clue giver | not yet swapped this turn | New card and new target |
-| clue | skip_me | clue giver | another teammate is here | The next teammate gets a new card and target |
-| clue | pass | a teammate; anyone if no teammate is here | clue giver long away | Same as skip_me; if nobody can take it, the turn is skipped |
+| clue | skip_me | clue giver | another teammate is here | The skipper goes to the back of the team's line; the next teammate here gets a new card and target. Every screen is told who skipped |
+| clue | pass | a teammate; anyone if no teammate is here | clue giver long away | The next teammate here gets a new card and target; the away giver keeps their place in line. Every screen is told whose phone was away. If nobody can take it, the turn is skipped |
 | clue | skip_turn | clue giver | every guesser long away | Next turn begins (no points) |
-| clue | clue_given | clue giver | a guesser is here | Go to **guess** |
+| clue | clue_given | clue giver | a guesser is here | The giver goes to the back of the team's line. Go to **guess** |
 | guess | marker | a guesser | | Their marker moves. Moving 1.0 or more during a hold cancels the hold |
 | guess | hold / release | a guesser | at least one marker counts | Held for 1.5 s by at least one person the whole time: the needle is locked. Two teams and a bettor is here: go to **bet**. Otherwise: **reveal** |
 | guess | skip_turn | any player | every guesser long away | Next turn begins (no points) |
 | bet | pick | other team | | The team's bet becomes left or right. Changing side cancels a hold |
 | bet | hold / release | other team | a side is picked | Held 1.5 s: go to **reveal** |
 | bet | reveal_now | guessing team | 20 s have passed, or every bettor long away | Go to **reveal** with no bet |
-| reveal | next | the next clue giver; anyone if that person is long away | 2.5 s after the reveal | Game decided: go to **over**. Otherwise next round: **clue** |
+| reveal | next | the next clue giver; anyone if that person is long away | 2.5 s after the reveal | Game decided: go to **over**. Otherwise next round: **clue**, given by the first in the team's line whose phone is here (anyone passed over keeps their place) |
 | over | again | any player | 2 or more here | New game, same teams, other team first. Go to **clue** |
 | over | to_lobby | any player | | Back to **lobby** to change teams |
 | clue, guess, bet, reveal | end_hold / end_release | any player | | Held 3 s: go to **over**, marked "ended early" |
@@ -60,13 +61,15 @@ There is no host. Anyone starts the game; the next clue giver starts each round.
 | any | join | a phone with no seat | as in lobby | Seat on the smaller team; plays from the next round |
 | any | connection lost or back | | | Here or away changes; the seat stays |
 
+The clue-giving line: every player is in one line, in the order they joined; a team's line is its members in that order. A turn's clue is given by the first person in the line whose phone is here. Giving a clue or choosing Skip my turn sends you to the back; being passed over because your phone was away does not, so you go first once you are back.
+
 A phone that is away cannot make moves. A marker counts towards the needle while its owner is here or away for under 10 seconds.
 
 ### Scoring
 
 - Distance between needle and target: up to 4.0 scores 4, up to 10.0 scores 3, up to 16.0 scores 2, further scores 0.
 - The other team's bet scores 1 if the target is on the side they picked. Needle exactly on the target: no bet point.
-- Two teams: the game ends at the end of a round in which a team has 10 or more and the scores differ. The higher score wins. Level at 10 or more: play on.
+- Two teams: the game ends once a team has 10 or more, both teams have had the same number of clue turns (skipped turns count), and the scores differ. The higher score wins. If the first team reaches 10 on its turn, the other team gets one last turn, and the bet still counts in it. Level after equal turns: play goes on in pairs of turns until one team leads after a pair. Every screen says "Last turn." during a turn that evens the turns while a team has 10 or more, and the reveal before it says which team gets one last turn.
 - Together (2 or 3 players at the start): 7 cards, a total out of 28, and a rating line.
 - The target is never within 5.0 of either end.
 
@@ -107,7 +110,9 @@ Each step says what the person sees and does. Failure cases follow each flow.
 
 - Empty name: "Type a name first."
 - Name already used by someone who is here: "Someone here already has that name. Add a letter?"
-- Name of someone who is away: you take their seat. This is how a person whose phone died, or whose browser forgot them, gets back in.
+- Name of someone who is away: "<name> is already in this game. Is that you?" with "Yes, take my seat back" and "No, I'm someone else". Yes takes the seat: this is how a person whose phone died, or whose browser forgot them, gets back in. No asks for a different name. A seat is never taken silently.
+- A seat was taken back on another phone and the old phone returns: "<name>'s seat is now on another phone. To play on this one, join with a different name."
+- A phone that still remembers its own seat always gets it back without being asked.
 - Thirteenth person: the page says the game is full, and that someone who was playing can type their name to take their seat back. A new name gets "This game is full (12 players). You can watch on the big screen."
 - Very long name: cut to 14 characters.
 
@@ -124,13 +129,13 @@ Each step says what the person sees and does. Failure cases follow each flow.
 
 ### Clue giver
 
-1. The game picks you, in rotation within your team. Your phone vibrates (Android). You see the card's two ends and the dial with the target bands. "Your turn. Only you can see the target. Say one clue out loud that points at it, then tap the button."
+1. The game picks you: the first in your team's line whose phone is here. Your phone vibrates (Android). You see the card's two ends and the dial with the target bands. "Your turn. Only you can see the target. Say one clue out loud that points at it, then tap the button."
 2. Optional: Swap card, once. Or Skip me, and the next teammate gets a new card.
 3. Say the clue. Tap "I have said my clue".
 4. While your team guesses you see their markers move, with the target still showing. "Poker face."
 5. At the reveal you see the result like everyone else.
 
-- Your phone locks or dies before the clue: after 10 seconds your teammates see "Pass to the next person". If you come back first, nothing changed. If they pass, you return as a guesser.
+- Your phone locks or dies before the clue: after 10 seconds your teammates see "Pass to the next person". If you come back first, nothing changed. If they pass, you return as a guesser, and you are still first in line for your team's next turn. Your phone sleeps through the reveal when you were due: the next teammate goes, every screen says your phone was away, and you keep your place.
 - Nobody on your team is here to guess: "Wait for them, or skip this turn."
 - Your phone locks during the guess: nothing stops. On unlock you see the current screen.
 
@@ -216,7 +221,7 @@ The robot run and the speed table reach the page only through these hooks, so a 
 - `[data-now]`: the status sentence. `[data-conn]`: the cannot-reach-the-laptop message.
 - `[data-do="<move>"]` on every tap button, shown only when `view.can[move]` (with `data-id` or `data-side` where the move needs one).
 - `[data-hold]`, `[data-end]`, `[data-endhold]`: the lock button, the end-game button, the end-game notice.
-- `[data-join-name]`, `[data-join-go]`, `[data-join-error]`; `[data-team-input="A|B"]`; `[data-after]`.
+- `[data-join-name]`, `[data-join-go]`, `[data-join-error]`; `[data-team-input="A|B"]`; `[data-after]`. The "Is that you?" question is drawn by `client/core/claim.js` into the join form: it writes the question into `[data-join-error]`, hides `[data-join-go]`, and adds two buttons after it with the look's `.btn` class (`[data-join-claim]`) and `.link` class (`[data-join-other]`). A look must keep those two classes as its main and quiet buttons.
 - `[data-dial]` with `app.geometry()` returning its centre and radius in screen pixels; `[data-marker="<player id>"]` for each marker, an element whose centre is the marker's centre.
 - `[data-score="A|B"]`, `[data-total]`, `[data-card-left]`, `[data-card-right]`.
 - Nothing may move the dial on the page during a guess.
@@ -249,7 +254,9 @@ Decided by the lead since, in his interest:
 | Level at 10 or more: play on | A shared win is flat; one more round is a better ending |
 | Anyone may tap Start and Play again | No host to find; a late joiner is handled anyway |
 | A phone whose page is hidden counts as away | A locked phone and a person who left look the same to the room; the 10-second grace means a glance at a message costs nothing |
-| Joining with the name of someone away takes their seat | The only way back for a dead phone or a browser that forgot. Friends on home Wi-Fi do not impersonate each other |
+| Joining with the name of someone away asks "Is that you?" before taking their seat | The only way back for a dead phone or a browser that forgot, but a tester's friend typed the same name while the real one's phone was locked for 2.5 s and took the seat silently |
+| The game ends only on equal turns; level after equal turns plays on in pairs | A tester's game ended 11:9 with the first team on 3 turns and the other on 2 |
+| A clue giver passed over because their phone was away keeps their place in line; Skip my turn sends you to the back | A tester's next clue giver slept through one reveal and never gave a clue all game. Skipping is a choice; sleeping is not |
 | Skipped turns give no points and go straight to the next turn | A reveal with no guess is a non-event |
 | A hold is cancelled by a move of 1.0 or more, not by any move | A finger resting on the glass trembles; without this a lock could never finish |
 | The reveal is scheduled a quarter of a second ahead on the laptop's clock | Each phone starts it at the same instant even if its message arrived late |
@@ -289,3 +296,7 @@ Old code: deleted. Only the card list survived.
 | 12 | No input checks | Names cleaned and cut; markers must be whole numbers 0 to 1000; junk ignored. Robot case |
 | 13 | "Connecting…" forever | Plain message, automatic retry, state restored. Robot case: server killed and restarted mid-game |
 | 14 | Labels that explain the layout, jargon buttons | Rule 4; all status text in `client/core/status.js` in plain words. Reviewed again with the look |
+| 15 | First team got one more turn than the other | Equal turns before the end. Scoring check: games that run past 10 into a last turn, a level score and a pair; robot run checks every end and every "Last turn." |
+| 16 | The same name silently took a locked phone's seat | "Is that you?" Robot case: a locked phone's name typed on a new phone, No, then Yes, then the old phone returns |
+| 17 | A sleeping next clue giver lost their turn for good | The clue-giving line. Scoring check: the due giver sleeps through a reveal, keeps their place, then skips and goes to the back |
+| 18 | Team names that read like status lines ("Typing… is guessing") | Those pairs replaced |

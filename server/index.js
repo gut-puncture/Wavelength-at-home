@@ -151,7 +151,7 @@ const playerOf = (ws) => (ws.pid ? game.byId(room, ws.pid) : null);
 
 let viewAt = Date.now(); // the moment of the last look at the room; every view of one rev is worked out at this moment
 function sendView(ws, now = viewAt) {
-  if (ws.readyState === 1 && ws.role) ws.send(JSON.stringify(game.viewFor(room, playerOf(ws), now)));
+  if (ws.readyState === 1 && ws.role) ws.send(JSON.stringify(game.viewFor(room, playerOf(ws), now, ws.secret)));
 }
 let deadlineTimer = null;
 // Call after anything changed: lets due things happen, saves, tells every screen, sets the next alarm.
@@ -198,7 +198,7 @@ function onMessage(ws, text) {
   let msg;
   try { msg = JSON.parse(text); } catch { return; }
   if (!msg || typeof msg !== 'object') return;
-  const refuse = (why) => ws.send(JSON.stringify({ t: 'no', n: msg.n, why }));
+  const refuse = (why, extra) => ws.send(JSON.stringify({ t: 'no', n: msg.n, why, ...extra }));
   if (msg.t === 'hello') {
     ws.role = msg.role === 'screen' ? 'screen' : 'phone';
     ws.secret = ws.role === 'phone' && typeof msg.s === 'string' ? msg.s : null;
@@ -213,7 +213,8 @@ function onMessage(ws, text) {
   if (msg.t === 'vis') { ws.visible = msg.on !== false; if (refreshPresence(playerOf(ws))) changed(); return; }
   if (ws.role !== 'phone') return;
   if (msg.t === 'join') {
-    const why = game.join(room, ws.secret, msg.name, ctx());
+    const why = game.join(room, ws.secret, msg.name, ctx(), msg.claim === true);
+    if (why === 'seat_away') return refuse(why, { name: game.byName(room, msg.name).name }); // the phone asks "Is that you?"
     if (why) return refuse(why);
     const p = game.bySecret(room, ws.secret);
     for (const other of sockets) if (other !== ws && other.pid === p.id) other.pid = null; // a seat taken back by name

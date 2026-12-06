@@ -13,6 +13,13 @@ export const JOIN_ERRORS = {
   full_back: 'This game is full (12 players). If you were playing, type your name to take your seat back.',
   bad_phone: 'This browser could not join. Try reloading the page.',
 };
+// Joining with the name of a seat whose phone is away: the join screen asks before taking it (client/core/claim.js).
+export const SEAT_ASK = {
+  question: (name) => `${name} is already in this game. Is that you?`,
+  yes: 'Yes, take my seat back',
+  no: 'No, I’m someone else',
+  other: 'Then type a different name, so nobody gets mixed up.',
+};
 
 export function ratingFor(total, outOf) {
   const f = outOf ? total / outOf : 0;
@@ -24,7 +31,22 @@ export function ratingFor(total, outOf) {
 }
 
 // Returns { text, waiting } where waiting is true when this screen has nothing to do itself.
+// A short notice goes in front when the room must hear it: the last turn of the game, or a
+// clue giver who was passed over (and why).
 export function describe(view, app) {
+  const d = describeNow(view, app), r = view && view.round;
+  if (!r || view.endHold || !(view.you || app.role === 'screen')) return d;
+  const notes = [];
+  if (r.lastTurn && view.phase !== 'reveal') notes.push('Last turn.');
+  if (r.skipped && view.phase === 'clue') {
+    const mine = view.you && view.you.id === r.skipped.id;
+    if (r.skipped.why === 'chose') notes.push(mine ? 'You skipped your turn.' : `${nameOf(view, r.skipped.id)} skipped their turn.`);
+    else notes.push(mine ? 'Your phone was away; you go first next turn.' : `${nameOf(view, r.skipped.id)}’s phone was away.`);
+  }
+  if (view.phase === 'reveal' && r.nextLast) notes.push(`${teamName(view, otherTeam(r.team))} gets one last turn.`);
+  return notes.length ? { text: notes.join(' ') + ' ' + d.text, waiting: d.waiting } : d;
+}
+function describeNow(view, app) {
   if (!view) return { text: 'Finding the game…', waiting: true };
   const you = view.you, can = view.can, r = view.round;
   const screen = app.role === 'screen';
@@ -36,6 +58,7 @@ export function describe(view, app) {
       : { text: `${nameOf(view, view.endHold.by)} is ending the game. Tap anywhere to stop them.`, waiting: false };
   }
   if (!you && !screen) {
+    if (view.seatMoved) return { text: `${view.seatMoved}’s seat is now on another phone. To play on this one, join with a different name.`, waiting: false };
     if (view.full) return { text: JOIN_ERRORS.full_back, waiting: false };
     return { text: view.phase === 'lobby' ? 'Type your name to join.' : 'A game is on. Type your name to jump in.', waiting: false };
   }

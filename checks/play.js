@@ -31,10 +31,19 @@ const middleOf = (values) => {
 };
 const clamp = (v) => Math.max(0, Math.min(1000, Math.round(v)));
 
+// The "Is that you?" question on the join screen (drawn by client/core/claim.js).
+const asked = (p) => p.page.evaluate(() => {
+  const shown = (el) => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+  const err = document.querySelector('[data-join-error]');
+  return { yes: shown(document.querySelector('[data-join-claim]')), no: shown(document.querySelector('[data-join-other]')), go: shown(document.querySelector('[data-join-go]')), text: err ? err.textContent : '', name: document.querySelector('[data-join-name]').value };
+});
+
 class Session {
   constructor(browser, tag, seed) {
-    Object.assign(this, { browser, tag, seed, rand: rng(seed), phones: [], lines: [], rounds: 0, events: {}, board: { A: 0, B: 0, total: 0, cards: 0 }, seenFrames: new Map(), scored: new Set() });
+    Object.assign(this, { browser, tag, seed, rand: rng(seed), phones: [], lines: [], rounds: 0, events: {}, board: { A: 0, B: 0, total: 0, cards: 0 }, seenFrames: new Map(), scored: new Set(), turnsSeen: new Map() });
   }
+  // Clue turns each team has had this game, skipped ones included: every round the screens have shown.
+  turns() { const t = { A: 0, B: 0 }; for (const team of this.turnsSeen.values()) if (team) t[team] += 1; return t; }
   log(msg) { this.lines.push(`[${((Date.now() - this.t0) / 1000).toFixed(1)}s] ${msg}`); }
   count(what) { this.events[what] = (this.events[what] || 0) + 1; this.log(what); }
   everyone() { return [...this.phones, this.screen]; }
@@ -133,6 +142,7 @@ class Session {
         await this.checkEach(list, states);
         const map = new Map(list.map((p, i) => [p, states[i]]));
         map.view = states[states.length - 1].view; // the big screen's view: public facts only
+        if (map.view.round) this.turnsSeen.set(map.view.round.seq, map.view.round.team);
         map.withRole = (role) => list.filter((p, i) => states[i].role === role && p !== this.screen);
         map.withButton = (b) => list.filter((p, i) => states[i].buttons.includes(b));
         return map;
@@ -170,6 +180,7 @@ class Session {
   }
   async start() {
     await this.fixTeams();
+    this.turnsSeen = new Map();
     await this.rand.pick(this.present()).tap('[data-do="start"]', { twice: true });
     const st = await this.waitPhase('clue');
     this.board = { A: 0, B: 0, total: 0, cards: 0 };
@@ -284,8 +295,9 @@ class Session {
         this.board[r.team] += pts;
         if (betWon) this.board[r.team === 'A' ? 'B' : 'A'] += 1;
         await this.expect(v.teams.A.score === this.board.A && v.teams.B.score === this.board.B, `scores should be ${this.board.A}:${this.board.B}, the game says ${v.teams.A.score}:${v.teams.B.score}`);
-        const final = Math.max(this.board.A, this.board.B) >= 10 && this.board.A !== this.board.B;
-        await this.expect(r.result.final === final, `at ${this.board.A}:${this.board.B} the game ${final ? 'should' : 'should not'} be over`);
+        const turns = this.turns(); // over only once both teams have had the same number of turns
+        const final = Math.max(this.board.A, this.board.B) >= 10 && this.board.A !== this.board.B && turns.A === turns.B;
+        await this.expect(r.result.final === final, `at ${this.board.A}:${this.board.B} after ${turns.A}:${turns.B} turns the game ${final ? 'should' : 'should not'} be over`);
       } else {
         this.board.total += pts;
         await this.expect(v.total === this.board.total, `total should be ${this.board.total}, the game says ${v.total}`);
@@ -345,6 +357,8 @@ class Session {
       await until(async () => !(await this.sync()).view.players.find((q) => q.id === before.id).online, { what: 'the laptop to notice the phone left' });
       await p.open();
       await p.join(before.name);
+      await until(async () => (await asked(p)).yes, { what: `${p.label} to be asked "Is that you?"` });
+      await p.tap('[data-join-claim]');
       this.count('seat taken back by name');
     } else return;
     const back = await until(async () => { const x = await p.state(); return x.view.you && x.conn === 'open' ? x : null; }, { ms: 5000, what: `${p.label} to be back in its seat` });
@@ -372,6 +386,7 @@ class Session {
       const key = v.phase + '/' + (v.round ? v.round.seq + '/' + v.round.giver : '');
       if (key !== lastKey) { lastKey = key; since = Date.now(); }
       else if (Date.now() - since > 45000) await this.fail(`STUCK: no progress for 45 s in ${key}`);
+      if (v.phase === 'clue') await this.checkTurnNotices(st);
       await this.chaos(st);
       st = await this.sync();
       if (st.view.phase !== v.phase) continue;
@@ -379,6 +394,22 @@ class Session {
       else if (v.phase === 'guess') await this.stepGuess(st);
       else if (v.phase === 'bet') await this.stepBet(st);
       else if (v.phase === 'reveal') await this.stepReveal(st);
+    }
+  }
+  // Every screen says when this is the last turn, and who was passed over as clue giver.
+  async checkTurnNotices(st) {
+    const v = st.view, r = v.round, list = [...this.present(), this.screen].filter((p) => st.get(p));
+    if (v.mode === 'teams') {
+      const turns = this.turns(), other = r.team === 'A' ? 'B' : 'A';
+      const last = Math.max(this.board.A, this.board.B) >= 10 && turns[r.team] === turns[other];
+      await this.expect(r.lastTurn === last, `at ${this.board.A}:${this.board.B} after ${turns.A}:${turns.B} turns, lastTurn should be ${last}, the phones are told ${r.lastTurn}`);
+      if (last) for (const p of list) await this.expect(/last turn/i.test(st.get(p).now), `${p.label} does not say it is the last turn: "${st.get(p).now}"`);
+      if (last && !this.scored.has('last' + r.seq)) { this.scored.add('last' + r.seq); this.count('last turn announced'); }
+    }
+    if (r.skipped) {
+      const who = v.players.find((q) => q.id === r.skipped.id);
+      const sees = st.get(this.screen).now;
+      await this.expect(who && sees.includes(who.name), `the big screen does not say ${who && who.name} was passed over: "${sees}"`);
     }
   }
   async checkOver(st) {
@@ -454,6 +485,33 @@ async function caseGame(browser, seed, slow) {
     await s.expect(!st.get(p0).buttons.includes('start') || st.view.players.length >= 2, 'start offered with one player');
     await p3.join(); await p4.join(); await p5.join();
     await until(async () => (await s.sync()).view.players.length === 6, { what: 'six players' });
+    // the same name while that seat's phone is locked: never taken silently
+    const seatId = (await p5.state()).view.you.id, seatName = p5.name;
+    const lockAway = async () => { await p5.lockScreen(); await until(async () => !(await s.sync()).view.players.find((q) => q.id === seatId).online, { what: 'the laptop to see the locked phone as away' }); };
+    await lockAway();
+    const twin = new Phone(browser, s.server, { name: seatName, size: [360, 740] });
+    await twin.open();
+    await twin.join(seatName.toLowerCase());
+    let q = await until(async () => { const x = await asked(twin); return x.yes && x.no ? x : null; }, { what: 'the new phone to ask "Is that you?"' });
+    await s.expect(q.text.includes(seatName) && /is that you/i.test(q.text) && !q.go, `the same-name question is wrong: "${q.text}"`);
+    await s.expect(!(await twin.state()).view.you && (await s.sync()).view.players.length === 6, 'a phone typing the name of a locked phone got a seat without being asked');
+    await twin.tap('[data-join-other]');
+    q = await until(async () => { const x = await asked(twin); return !x.yes && x.go ? x : null; }, { what: '"No, I am someone else" to ask for another name' });
+    await s.expect(q.name === '' && /different name/.test(q.text), `"No" does not ask for a different name: "${q.text}"`);
+    await p5.unlockScreen();
+    await until(async () => { const x = await p5.state(); return x.view.you && x.view.you.id === seatId; }, { what: 'the locked phone to keep its seat' });
+    ok('old bug 1: a name whose phone is away is never taken silently; "No" asks for another name; the phone keeps its seat');
+    await lockAway();
+    await twin.join(seatName);
+    await until(async () => (await asked(twin)).yes, { what: 'the question again' });
+    await twin.tap('[data-join-claim]');
+    await until(async () => { const x = await twin.state(); return x.view.you && x.view.you.id === seatId; }, { what: '"Yes, take my seat back" to give the new phone the seat' });
+    await p5.unlockScreen();
+    const old = await until(async () => { const x = await p5.state(); return x.conn === 'open' && !x.view.you && x.now ? x : null; }, { what: 'the old phone to be told' });
+    await s.expect(old.role === 'new' && old.now.includes(seatName) && /another phone/.test(old.now), `the old phone is not told where its seat went: "${old.now}"`);
+    await p5.close();
+    s.phones[5] = twin;
+    ok('taking a seat back on a new phone needs a yes; the old phone is told plainly where its seat went');
     // push everyone but one onto team A: the game must refuse to start
     for (;;) {
       st = await s.sync();
@@ -665,7 +723,7 @@ const report = [];
 const sessions = [];
 try {
   console.log(`Robot run${QUICK ? ' (quick)' : ''}, seed ${SEED}`);
-  const goldenRun = golden(makeServer).then((rows) => { report.push(`scoring check: passed, ${rows} hand-worked rounds over 3 games`); }, (e) => { failed += 1; report.push('scoring check: FAILED\n' + e.message); });
+  const goldenRun = golden(makeServer).then((rows) => { report.push(`scoring check: passed, ${rows} hand-worked rounds over 5 games (scores, equal turns, who gives the clue)`); }, (e) => { failed += 1; report.push('scoring check: FAILED\n' + e.message); });
   const cases = caseGame(browser, SEED, !QUICK).then((s) => {
     sessions.push(s);
     report.push(`case walk-through: passed, ${s.cases.length} cases, ${s.rounds} rounds`);
