@@ -1,6 +1,6 @@
 // The one sentence every screen must always show: what to do now, or who everyone is waiting for.
 // Every look uses this, so no screen can be left without an answer.
-import { WIN_SCORE, TOGETHER_CARDS } from '/shared/config.js';
+import { WIN_SCORE, TOGETHER_CARDS, BANDS, DEAD_CENTRE } from '/shared/config.js';
 
 const nameOf = (view, id) => { const p = view.players.find((q) => q.id === id); return p ? p.name : 'someone'; };
 const teamName = (view, t) => (view.teams[t] ? view.teams[t].name : '');
@@ -158,4 +158,51 @@ export function overLines(view) {
   if (o.early) out.push('The game was ended early.');
   if (o.mindReader) out.push(`Mind reader of the game: ${nameOf(view, o.mindReader)}, closest to the target most often.`);
   return out;
+}
+
+// One quiet line at the reveal, under the points. The laptop counts the rounds of each kind, so every
+// screen says the same line and a line comes round again only after all the others of its kind.
+// {G} the clue giver, {C} the closest guesser, {T} the guessing team, {SIDE} where the target really was.
+const SAY = {
+  4: ['{G} ka clue, seedha nishane pe.', 'Same dimaag, {T}.', 'Telepathy chal rahi hai.', '{G} ne bola, sab samajh gaye.', 'Ekdum sahi jagah.',
+    '{G}’s clue landed.', 'Yeh toh setting lag rahi hai.', 'Full marks, {G}.', 'Kya baat, kya baat, kya baat.', 'Paisa vasool clue.',
+    '{C} ne pehle hi bol diya tha.', 'Ustaad log.', 'Is clue ko frame kara lo.', 'Mind reading, no charge.', '{T}, aaj form mein.', 'Chef’s kiss.'],
+  3: ['So close, {G}.', 'Bas thoda sa aur.', 'Thoda zyada… ya thoda kam.', '{SIDE}', 'Solid. Not spicy.', 'Ek kadam door.', '{C} had the right idea.',
+    'Chalega. Daudega nahi.', 'Good clue. Great? Nahi.', 'Almost, {T}.', 'Itna paas, phir bhi.', '3 mil gaye, shikayat mat karo.',
+    'Nearly a bullseye.', '{G}, 90% wala clue.', 'Thoda sa reh gaya.', 'Respectable.'],
+  2: ['Kinare pe bach gaye.', '2 is 2.', 'Chalo, kuch toh mila.', 'Petal ka kona.', 'Jugaad points.', 'Technically, points.', '{C} tried to warn you.',
+    'Bach gaye, {T}.', '{SIDE}', 'Not proud. But 2.', 'Lucky leaf.', 'Clue thoda dhundhla tha, {G}.', 'Itne mein khush raho.', 'Scraped in.',
+    'Thoda aur dhyan se, {T}.', 'Edge se pakda.'],
+  0: ['{G}, yeh kya clue tha?', 'Alag hi planet pe.', 'Clue tha ya paheli?', 'Signal hi nahi mila.', 'Blame {G}.', 'Hawa mein teer.',
+    '{C} was closest. Still far.', 'Dil pe mat lo, {T}.', 'Lost in translation.', 'Agla round, pakka.', '{G} ke dimaag mein kuch aur tha.',
+    'Koi baat nahi. Thodi si baat hai.', 'Itna door? Sach mein?', '{SIDE}', 'Sab ne suna, kisi ne nahi samjha.', 'Clue wapas le lo, {G}.'],
+};
+const SAY_MAX = 36; // letters: longer than this and the line would not sit beside the points on a phone
+export function reaction(view) {
+  const r = view.round, res = r && r.result;
+  if (!res || r.guess === null || r.target === undefined) return '';
+  const has = (id) => !!id && view.players.some((p) => p.id === id);
+  const words = {
+    G: has(r.giver) ? nameOf(view, r.giver) : null,
+    C: has(res.closest) && Object.keys(r.markers).length > 1 ? nameOf(view, res.closest) : null,
+    T: view.mode === 'teams' && !res.points ? teamName(view, r.team) : null, // with points the team is already named beside them
+    SIDE: r.target < r.guess ? 'Target thoda left tha.' : r.target > r.guess ? 'Target thoda right tha.' : null,
+  };
+  const fill = (line) => {
+    let ok = true;
+    const text = line.replace(/\{(\w+)\}/g, (m, k) => { if (!words[k]) ok = false; return words[k] || ''; });
+    return ok && text.length <= SAY_MAX ? text : null;
+  };
+  const off = Math.abs(r.target - r.guess), n = (res.nth || 1) - 1;
+  // the rare things first
+  const rare = off <= DEAD_CENTRE ? ['Dead centre. Yeh roz nahi hota.', 'Dead centre. {G}, lottery le lo.', 'Dead centre. Phir se? Sach mein?'][n % 3]
+    : res.points === 4 && res.giverFours === 3 ? 'Third bullseye, {G}. Who are you?'
+      : res.points === 4 && res.giverFours === 5 ? 'Paanchva bullseye. {G}, bas karo.'
+        : res.points === 3 && off <= BANDS[0][0] + 12 ? (n % 2 ? 'Baal baal 4 se chooke.' : '1 off a 4.')
+          : res.points === 0 && off <= BANDS[2][0] + 20 ? 'Petal se bas ek ungli door.'
+            : res.points === 0 && off >= 600 ? 'Poora ulta. Yeh bhi ek talent hai.' : null;
+  if (rare && fill(rare)) return fill(rare);
+  const list = SAY[res.points] || [];
+  for (let k = 0; k < list.length; k++) { const text = fill(list[(n + k) % list.length]); if (text) return text; }
+  return '';
 }

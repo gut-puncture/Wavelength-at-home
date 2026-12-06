@@ -124,15 +124,31 @@ section[data-s] { display: contents; }
 /* the dial: the crown of the tree. Markers stand on its edge, their names fly from poles above it. */
 .dial { order: 2; flex: 1 1 0; min-height: 0; position: relative; margin: 0 calc(-1 * var(--pad)); touch-action: none; }
 .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* each frond is its own small picture, turned about the hub; it leans on its own when a marker passes */
+.dial svg.frond { inset: auto; left: calc(var(--cx) - var(--fw) / 2); top: calc(var(--cy) - var(--r)); width: var(--fw); height: var(--r); transform-origin: 50% 100%; transition: transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1); }
+/* a blossom for every point scored; the ones just earned open */
+.bp { fill: var(--scarlet); stroke: var(--night); stroke-width: 1; paint-order: stroke; } .bc { fill: var(--pale); }
+.bl.gold .bp { fill: var(--pale); } .bl.gold .bc { fill: var(--scarlet); }
+.bl { transform-box: fill-box; transform-origin: center; }
+.bl.new { animation: pop 0.36s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
+.burst .bl { animation: burst 1.25s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes burst { 0% { transform: scale(0); opacity: 1; } 22%, 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
+/* what falls at a reveal: petals after a 4, a few leaves after a miss */
+.fx { position: absolute; inset: 0; pointer-events: none; }
+.fall { position: absolute; width: var(--s); height: calc(var(--s) * 0.6); margin: calc(var(--s) * -0.3) 0 0 calc(var(--s) * -0.5); border-radius: 60% 12% 60% 12%; animation: fall 1.1s cubic-bezier(0.45, 0, 0.9, 0.7) both; }
+.fall.petal { background: var(--pale); } .fall.leaf { background: var(--leaf); }
+@keyframes fall { from { transform: none; opacity: 1; } 65% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
 .baseline { stroke: var(--bark); stroke-width: 3; stroke-linecap: round; }
 .leaves { fill: var(--leaf); }
 .ribs { fill: none; stroke: var(--bark); stroke-width: 1.5; stroke-linecap: round; }
 .band { stroke: var(--night); stroke-width: 2; stroke-linejoin: round; }
 .band.p2 { fill: var(--deep); } .band.p3 { fill: var(--scarlet); } .band.p4 { fill: var(--pale); }
 .exact { stroke: var(--deep); stroke-width: 3; stroke-linecap: round; }
-.target.open .band { transform-box: view-box; transform-origin: var(--cx) var(--cy); animation: grow 0.46s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
-.target.open .p3 { animation-delay: 0.14s; } .target.open .p4 { animation-delay: 0.28s; }
-.target.open .exact { animation: show 0.2s 0.6s both; }
+/* the flower opens in one burst: all five petals together, a little past their size and back */
+.target.open .band { transform-box: view-box; transform-origin: var(--cx) var(--cy); animation: grow 0.3s cubic-bezier(0.25, 1.5, 0.45, 1) both; }
+.target.open .p3 { animation-delay: 0.03s; } .target.open .p4 { animation-delay: 0.06s; }
+.target.open .exact { animation: show 0.1s 0.28s both; }
 @keyframes grow { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes show { from { opacity: 0; } to { opacity: 1; } }
 .lock .side { fill: none; stroke: none; }
@@ -151,6 +167,13 @@ section[data-s] { display: contents; }
 .hub { position: absolute; left: var(--cx); top: var(--cy); width: 18px; height: 18px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--cream); border: 3px solid var(--night); pointer-events: none; }
 .marker { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--cream); background: var(--night); box-shadow: 0 0 0 2px var(--night); pointer-events: none; }
 .marker.mine { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: var(--cream); z-index: 2; }
+/* picked up: a ring opens round your marker while your finger is on the dial */
+.marker.mine::after { content: ""; position: absolute; inset: -11px; border-radius: 50%; border: 2px solid var(--cream); opacity: 0; transform: scale(0.55); transition: transform 0.14s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.14s; }
+.marker.mine.held::after { opacity: 0.85; transform: scale(1); }
+.dial.thunk .hub { animation: thunk 0.32s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+@keyframes thunk { from { transform: scale(1.7); } to { transform: scale(1); } }
+.num.bump { animation: bump 0.42s cubic-bezier(0.3, 1.7, 0.5, 1) backwards; }
+@keyframes bump { from { transform: scale(1.4); } to { transform: scale(1); } }
 .marker.closest { background: var(--pale); border-color: var(--pale); }
 .plate { position: absolute; left: 0; top: 0; box-sizing: border-box; font-size: 16px; line-height: 20px; font-weight: 700; padding: 1px 7px; white-space: nowrap; background: var(--night); color: var(--cream); border: 1.5px solid var(--cream); border-radius: 3px; pointer-events: none; }
 .plate.mine { background: var(--cream); color: var(--night); }
@@ -167,6 +190,9 @@ section[data-s] { display: contents; }
 .won { display: flex; align-items: center; gap: 12px; color: var(--cream); font-size: 17px; line-height: 1.25; font-weight: 700; min-width: 0; }
 .won .sw { margin: 0 0 0 4px; width: 16px; height: 16px; border-radius: 8px 3px 8px 3px; vertical-align: -2px; }
 .won .num { font-size: 40px; flex: none; }
+/* beside the points: who they went to, and under that one quiet line about the round */
+.what { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; }
+.say { font-style: normal; font-weight: 500; font-size: 16px; line-height: 1.2; color: var(--dusk); }
 .won, .bet { animation: show 0.25s both; }
 .bet { color: var(--cream); }
 .late { display: none; }
@@ -242,7 +268,7 @@ section[data-s] { display: contents; }
   .phone[data-show="play"] .now { padding: 8px 0 10px; } .foot { margin-top: 4px; }
 }
 
-@media (max-width: 359px) { #app { --pad: 16px; } } /* a narrow phone keeps its width for the words */
+@media (max-width: 359px) { #app { --pad: 16px; } .won.two .say { display: none; } } /* a narrow phone keeps its width for the words */
 
 /* ---------- big screen: every length in vh, read from 2 to 4 m ---------- */
 #app.screen { max-width: none; padding: 3vh 4vw 3vh; }
@@ -286,6 +312,8 @@ section[data-s] { display: contents; }
 .screen .won .sw { width: 3.6vh; height: 3.6vh; border-radius: 1.8vh 0.6vh 1.8vh 0.6vh; margin: 0 0 0 0.6vh; vertical-align: -0.4vh; }
 .screen .won .num { font-size: 7.6vh; }
 .screen .bet { font-size: 3.6vh; font-weight: 700; }
+.screen .what { flex-direction: row; align-items: baseline; gap: 2.4vh; } .screen .say { font-size: 3.6vh; }
+.screen .bp { stroke-width: 0.2vh; }
 
 #app.screen[data-show="lobby"] { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; column-gap: 7vw; }
 .screen[data-show="lobby"] .brand { grid-column: 1 / -1; }
@@ -319,4 +347,4 @@ section[data-s] { display: contents; }
 .screen .actions, #app.screen .foot { display: none; }
 .screen .sound { display: block; position: fixed; right: 4vw; bottom: 3vh; font-size: 3.6vh; min-height: max(48px, 6.4vh); text-decoration-thickness: 0.3vh; text-underline-offset: 0.8vh; color: var(--dusk); }
 
-@media (prefers-reduced-motion: reduce) { .target.open .band, .target.open .exact, .won, .bet, .nudge { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .target.open .band, .target.open .exact, .won, .bet, .nudge, .bl.new, .num.bump, .dial.thunk .hub { animation: none; } .dial svg.frond { transition: none; } }

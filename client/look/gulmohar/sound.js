@@ -10,7 +10,6 @@ export function createSound() {
   out.gain.value = 0.5;
   const squash = ac.createDynamicsCompressor(); // several plucks together must not clip
   out.connect(squash).connect(ac.destination);
-  let roll = null;
 
   // one plucked string: a bright start that dulls and dies away
   function pluck(freq, at = 0, { loud = 0.5, ring = 0.9 } = {}) {
@@ -32,51 +31,32 @@ export function createSound() {
     g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     o.connect(g).connect(out); o.start(t); o.stop(t + 0.3);
   }
-  function stopRoll() {
-    if (!roll) return;
-    const t = ac.currentTime;
-    roll.g.gain.cancelScheduledValues(t); roll.g.gain.setTargetAtTime(0, t, 0.015);
-    roll.o.stop(t + 0.1); roll.l.stop(t + 0.1);
-    roll = null;
-  }
-
   return {
     hello() { pluck(hz(0), 0); pluck(hz(2), 0.12); pluck(hz(5), 0.24, { ring: 1.4 }); },
     // someone joined: one note, a step higher for each person, so a room filling up climbs the scale
     join(count) { pluck(hz(count - 1), 0, { loud: 0.4 }); },
-    // the hold: one string bowed, rising a fifth and trembling faster until the lock; cut off the moment anyone objects
-    roll(ms) {
-      stopRoll();
-      const secs = Math.max(0.1, ms / 1000), t = ac.currentTime;
-      const o = ac.createOscillator(), l = ac.createOscillator(), depth = ac.createGain(), g = ac.createGain(), f = ac.createBiquadFilter();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(hz(-5), t); o.frequency.exponentialRampToValueAtTime(hz(-2), t + secs);
-      f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + secs);
-      l.frequency.setValueAtTime(7, t); l.frequency.linearRampToValueAtTime(19, t + secs);
-      depth.gain.value = 0.12;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.08); g.gain.linearRampToValueAtTime(0.3, t + secs);
-      l.connect(depth).connect(g.gain);
-      o.connect(f).connect(g).connect(out);
-      o.start(t); l.start(t); o.stop(t + secs + 0.02); l.stop(t + secs + 0.02);
-      roll = { o, l, g };
-      o.onended = () => { if (roll && roll.o === o) roll = null; };
+    // the lock: one string sliding up a fifth in a third of a second, and a soft hand on wood where it lands
+    lock() {
+      const t = ac.currentTime, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(hz(0), t); o.frequency.exponentialRampToValueAtTime(hz(3), t + 0.3);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.3);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.28, t + 0.05); g.gain.setValueAtTime(0.28, t + 0.28); g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 0.45);
+      knock(0.3, 0.45);
     },
-    rollStop: stopRoll,
-    lock() { stopRoll(); knock(); pluck(hz(-5), 0.01, { loud: 0.35, ring: 0.5 }); },
-    // the reveal: one note per point, climbing, the last one left to ring. A miss walks down two notes and slumps.
-    reveal(points, betWon) {
-      stopRoll();
+    // the reveal, as the flower finishes opening: one quick note per point, the last left to ring. A miss steps down twice.
+    // Dead centre: the run carries on up another octave.
+    reveal(points, betWon, centre) {
       if (points) {
         const run = { 2: [0, 2], 3: [0, 2, 4], 4: [0, 2, 4, 5] }[points] || [0];
-        run.forEach((s, i) => pluck(hz(s + 5), 0.3 + i * 0.13, { loud: 0.5, ring: i === run.length - 1 ? 1.8 : 0.7 }));
-        if (points === 4) { pluck(hz(5), 0.3 + run.length * 0.13, { loud: 0.3, ring: 2.2 }); pluck(hz(7), 0.3 + run.length * 0.13, { loud: 0.3, ring: 2.2 }); }
+        if (centre) run.push(7, 9, 10);
+        const gap = 0.075, end = run.length * gap;
+        run.forEach((s, i) => pluck(hz(s + 5), i * gap, { loud: 0.5, ring: i === run.length - 1 ? 1.6 : 0.5 }));
+        if (points === 4) { pluck(hz(5), end, { loud: 0.3, ring: 1.8 }); pluck(hz(7), end, { loud: 0.3, ring: 1.8 }); }
       } else {
-        pluck(hz(2), 0.3, { ring: 0.5 }); pluck(hz(1), 0.52, { ring: 0.5 });
-        const t = ac.currentTime + 0.76, o = ac.createOscillator(), g = ac.createGain();
-        o.type = 'triangle'; o.frequency.setValueAtTime(hz(0), t); o.frequency.exponentialRampToValueAtTime(hz(0) * 0.7, t + 0.7);
-        g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
-        o.connect(g).connect(out); o.start(t); o.stop(t + 0.85);
+        pluck(hz(2), 0, { ring: 0.4 }); pluck(hz(0), 0.14, { loud: 0.4, ring: 0.7 });
       }
-      if (betWon) pluck(hz(12), 1.25, { loud: 0.35, ring: 0.6 }); // the other team's point: one high note of its own, after
+      if (betWon) pluck(hz(12), 0.6, { loud: 0.35, ring: 0.6 }); // the other team's point: one high note of its own, after
     },
     over() { [0, 2, 4, 5, 7, 9, 10].forEach((s, i) => pluck(hz(s), i * 0.11, { ring: i === 6 ? 2.4 : 0.6 })); knock(0.66, 0.5); },
   };

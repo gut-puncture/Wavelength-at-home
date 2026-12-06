@@ -14,6 +14,20 @@ GPT 6.2 Astra read the code once. Fixed from its list: a marker placed as the Wi
 
 Checked after these changes: the quick robot run and the quick speed table. The numbers below are from the full runs on 2026-12-06, when the hold was 1.5 s.
 
+## Delight, on the key screen only (2026-12-07)
+
+Built for guessing and the reveal, on phones and the big screen; waiting for Shailesh's yes before it spreads to the lobby, the join screen and the end.
+- The dial also follows the newest finger now, so a thumb or palm resting on it never blocks the other hand (found by the person-like run).
+- Fronds lean away from a moving marker; a ring opens round your own marker; a tick in the hand for each frond crossed.
+- The tree keeps the score in blossoms.
+- The reveal is one burst, about 0.65 s from lock to result. Petals fall after a 4, leaves after a miss, and the whole tree flowers for a second on a dead-centre hit.
+- One quiet line under the points, with real names.
+- Sound: the drumroll is gone; the lock is one short rising note.
+
+Only his phone can judge: whether the iPhone ticks at all (it needs iOS 18 or later), and how the lean, the burst and the lines feel. The lobby buds are not built yet.
+
+Checked: quick robot run, quick speed table (all rows within budget; touch to marker drawn 5.8 ms against 16), person-like run on both engines with no faults.
+
 ## Where it stands
 
 The whole game works end to end in the gulmohar look:

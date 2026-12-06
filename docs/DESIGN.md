@@ -27,7 +27,10 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 
 | Thing | Form |
 |---|---|
-| Dial | half crown: 21 fronds, 8 pairs of leaflets each, on a ground line |
+| Dial | half crown: 21 fronds, 8 pairs of leaflets each, on a ground line; each frond is its own picture |
+| Leaning fronds | while a marker moves, the fronds within 2 fronds of it lean away by up to 4.2 degrees (0.2 s, a small overshoot) and stand back 0.24 s after it rests; your own stay parted while your finger is down |
+| Blossoms | the tree keeps the score: a small scarlet flower with a pale centre for every point. Two teams: left half for the left team, right half for the right team, two a point. One team: the whole crown, one a point. Blossoms just earned open (0.36 s, one after another) |
+| Picked up | a cream ring opens round your marker while your finger is on the dial |
 | Answer | five petals from the centre, tips past the crown; a line at the exact spot |
 | Marker | 18 px ring; yours 24 px solid; closest pale; same spot: in a row towards the centre |
 | Name | flag on a pole above the crown; yours solid cream; closest pale, with "closest"; a pole never crosses another pole, plate or marker (it leans away, or the name joins the "+N more" count) |
@@ -38,17 +41,18 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 | Other actions | underlined words, 48 px tall |
 | Name box | 34 px Fraunces on a 3 px line |
 | Score | name, score, colon, score, name; acting team cream, other dusk; under it in dusk 16 px: "your team" below your own team, and "First to 10" or "Last turn"; a name too long for its side moves above the numbers |
-| Reveal | until the flower has opened (about 0.8 s) the old score stays up and the caption is empty; then "+N for <team>" (or "0 The needle missed"), and the needle takes the colour of the petal it hit |
+| Reveal | one burst: all five petals open together in 0.3 s, a little past their size and back; lock to result readable is about 0.65 s. A 4 drops six pale petals; a miss drops four leaves; dead centre (needle within 0.8 of the target) puts the whole tree in pale flower for a second. The new score lands with a small bounce. Until the flower has opened (about 0.4 s) the old score stays up and the caption is empty; then "+N for <team>" (or "0 The needle missed"), and the needle takes the colour of the petal it hit |
 | Fixed rooms | on a phone in play the sentence (3 lines), the caption (68 px) and the action keep a fixed height, so the dial never moves when words change; a long sentence steps its type down to 16 px |
 | Room | on a phone the words and the crown share one column: 24 px from each side (20 on short phones, 16 on phones under 360 wide); 14 px above the score and 16 below the last row; 14 px between the sentence and its button, 8 between the button and the quiet links; the dial's touch area still runs edge to edge |
 | Words | never broken inside a word: card ends, team names and roster names step down in size or change layout until they fit (card ends 18 px at the smallest) |
 | Tall phone | spare height becomes larger words (`--grow`), then three even gaps (`--air`): under the score, under the card ends, under the action |
 | Late join | big screen, during play: 13vh QR code and the address, top left under the score |
 | Hold buttons | a tap under 0.5 s shakes the button and reads "Hold, don't tap" for 1.8 s |
-| Round result | under the dial: petal swatch, points, team; the bet beside it |
+| Round result | under the dial: points, team, and under the team one quiet line about the round in dusk 16 px (`reaction()` in `client/core/status.js`: 16 lines for each score, taken in turn through the night, plus rare ones); the bet below. Hidden on phones under 360 wide when there is a bet line |
+| In the hand | a tick for each frond the finger crosses, a short buzz at the lock, a double one at the reveal. Android vibrates; an iPhone (iOS 18 and later) ticks through a hidden switch |
 | Join | the tree with one flower |
 | Game over | the tree in full flower, winner, score, mind reader |
-| Sound | plucked strings on the big screen, after one click (bottom right) |
+| Sound | plucked strings on the big screen, after one click (bottom right). The hold is silent; the lock is one string sliding up for a third of a second and a soft knock; the reveal is one quick note a point as the flower finishes opening |
 
 ## Layout
 

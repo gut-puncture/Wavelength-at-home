@@ -33,6 +33,7 @@ export function createRoom(ctx) {
     turns: { A: 0, B: 0 },   // clue turns each team has had this game, skipped ones included
     line: [],                // player ids in clue-giving order; a team's line is its members in this order
     moved: {},               // old phone secret -> name, for seats taken back on another phone
+    tally: {},               // tonight's count of rounds by points scored, so the screens can vary what they say
     round: null, hold: null, endHold: null, over: null,
   };
 }
@@ -191,7 +192,12 @@ function reveal(s, ctx) {
     if (betWon) s.teams[other(r.team)].score += 1;
   } else s.total += points;
   const final = s.mode === 'teams' ? decided(s) : s.cardsPlayed >= TOGETHER_CARDS;
-  r.result = { points, betWon, closest, final };
+  // facts for the screens' one-line reaction: the nth round tonight with these points, and the giver's 4s tonight
+  s.tally ||= {};
+  const nth = s.tally[points] = (s.tally[points] || 0) + 1;
+  const giver = byId(s, r.giver);
+  if (giver && points === BANDS[0][1]) giver.fours = (giver.fours || 0) + 1;
+  r.result = { points, betWon, closest, final, nth, giverFours: giver ? giver.fours || 0 : 0 };
   r.revealAt = ctx.now + REVEAL_LEAD_MS;
   s.phase = 'reveal';
 }

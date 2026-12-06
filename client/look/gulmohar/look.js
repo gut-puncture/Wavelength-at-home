@@ -1,7 +1,7 @@
 // The gulmohar look. Draws app.view; holds no game rules. Hooks: docs/PROJECT.md.
 import { attachDrag, attachHold, pointAt } from '/core/dial.js';
-import { describe, goalLine, ratingFor, JOIN_ERRORS } from '/core/status.js';
-import { BANDS, DIAL_MAX } from '/shared/config.js';
+import { describe, goalLine, ratingFor, reaction, JOIN_ERRORS } from '/core/status.js';
+import { BANDS, DIAL_MAX, DEAD_CENTRE } from '/shared/config.js';
 
 const ARROW_L = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7M7 12h13"/></svg>';
 const ARROW_R = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7M17 12H4"/></svg>';
@@ -42,6 +42,7 @@ const TEMPLATE = `
 <section data-s="play" hidden>
   <div class="late"><div class="qr"><img data-qr-late alt="QR code to join the game"></div><p>Join at<b data-url-late></b></p></div>
   <div class="dial" data-dial>
+    <div class="fronds" data-fronds aria-hidden="true"></div>
     <svg class="under" data-under aria-hidden="true"></svg>
     <svg class="lock" data-lock aria-hidden="true"><path class="tint" data-bet-fill/><path class="side" data-bet-arc="left"/><path class="side" data-bet-arc="right"/><path class="close" data-lock-arc="left" pathLength="1"/><path class="close" data-lock-arc="right" pathLength="1"/></svg>
     <div class="needle" data-needle hidden></div>
@@ -49,6 +50,7 @@ const TEMPLATE = `
     <svg class="stems" data-stems aria-hidden="true"></svg>
     <div data-markers></div>
     <div data-plates></div>
+    <div class="fx" data-fx aria-hidden="true"></div>
     <span class="plate probe" aria-hidden="true">Ag</span>
   </div>
   <p class="cap" data-cap></p>
@@ -157,7 +159,7 @@ export function mount(root, app) {
     now: $('[data-now]'), dial: $('[data-dial]'), under: $('[data-under]'), needle: $('[data-needle]'), lock: $('[data-lock]'),
     cap: $('[data-cap]'), sweep: $('[data-sweep]'), markers: $('[data-markers]'), plates: $('[data-plates]'), stems: $('[data-stems]'), hold: $('[data-hold]'), end: $('[data-end]'),
     roster: $('[data-roster]'), conn: $('[data-conn]'), endhold: $('[data-endhold]'), joinErr: $('[data-join-error]'),
-    joinName: $('[data-join-name]'), after: $('[data-after]'), probe: $('.probe'), betFill: $('[data-bet-fill]'),
+    fronds: $('[data-fronds]'), fx: $('[data-fx]'), joinName: $('[data-join-name]'), after: $('[data-after]'), probe: $('.probe'), betFill: $('[data-bet-fill]'),
     lockArcs: { left: $('[data-lock-arc="left"]'), right: $('[data-lock-arc="right"]') },
     betArcs: { left: $('[data-bet-arc="left"]'), right: $('[data-bet-arc="right"]') },
   };
@@ -198,14 +200,137 @@ export function mount(root, app) {
     el.dial.style.setProperty('--r', f1(G.r) + 'px');
     for (const s of [el.under, el.lock, el.stems]) s.setAttribute('viewBox', `0 0 ${w} ${hh}`);
     for (const m of markerEls.values()) m.w = m.plate.offsetWidth;
-    drawUnder(); drawMarkers();
+    drawFronds(); drawUnder(); drawBlossoms(); drawMarkers();
   }
   app.geometry = () => {
     const b = el.dial.getBoundingClientRect();
     return G ? { cx: b.left + G.cx, cy: b.top + G.cy, r: G.r } : { cx: b.left + b.width / 2, cy: b.bottom, r: b.width / 2 };
   };
   const canDrag = () => !!(app.view && app.view.phase === 'guess' && app.view.you && app.view.you.role === 'guesser');
-  attachDrag(el.dial, { geometry: app.geometry, enabled: canDrag, onValue: (v) => app.moveMarker(v) });
+  let dragging = false, tickIdx = -1, tickAt = 0;
+  const mine = () => { const m = markerEls.get(app.me()); return m ? m.dot : null; };
+  attachDrag(el.dial, {
+    geometry: app.geometry, enabled: canDrag,
+    onValue: (v) => {
+      app.moveMarker(v);
+      if (!dragging) { dragging = true; const d = mine(); if (d) d.classList.add('held'); lean(); }
+      // one tick for each frond the finger crosses
+      const idx = Math.round(v / FROND_STEP), t = performance.now();
+      if (idx !== tickIdx) { tickIdx = idx; if (t - tickAt > 28) { tickAt = t; buzz(8); } }
+    },
+    onEnd: () => { dragging = false; tickIdx = -1; const d = mine(); if (d) d.classList.remove('held'); lean(); },
+  });
+
+  // ----- the crown: 21 fronds, each its own small picture, so one can lean without the rest being drawn again -----
+  const FROND_STEP = DIAL_MAX / 20, RINGS = [6, 4, 5, 3], rhoOf = (k) => 0.27 + k * 0.095;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const fronds = []; // { el, bls, a: its angle in degrees, off: how far it leans now, b: its blossoms as drawn }
+  function drawFronds() {
+    const r = G.r, w = Math.ceil(r * 0.2), mid = w / 2;
+    el.dial.style.setProperty('--fw', w + 'px');
+    let leaves = '';
+    for (let k = 0; k < 8; k++) {
+      const rho = r * rhoOf(k), len = rho * (Math.PI / 20) * 0.5, wid = len * 0.36, n = Math.hypot(1, 0.5);
+      for (const s of [-1, 1]) {
+        const bx = mid, by = r - rho, ex = bx + (s / n) * len, ey = by - (0.5 / n) * len, deg = (Math.atan2(-0.5, s) * 180) / Math.PI;
+        leaves += `M${f1(bx)} ${f1(by)}A${f1(len / 2)} ${f1(wid)} ${f1(deg)} 1 1 ${f1(ex)} ${f1(ey)}A${f1(len / 2)} ${f1(wid)} ${f1(deg)} 1 1 ${f1(bx)} ${f1(by)}Z`;
+      }
+    }
+    const rib = `<path class="ribs" d="M${f1(mid)} ${f1(r * 0.8)}L${f1(mid)} ${f1(r * 0.015)}"/>`;
+    for (let i = 0; i <= 20; i++) {
+      let f = fronds[i];
+      if (!f) { f = fronds[i] = { el: document.createElementNS(NS, 'svg'), a: (i / 20 - 0.5) * 180, off: 0, b: '' }; f.el.setAttribute('class', 'frond'); el.fronds.append(f.el); }
+      f.el.setAttribute('viewBox', `0 0 ${w} ${f1(r)}`);
+      // the two fronds lying on the ground carry no leaflets: nothing grows below the ground line
+      f.el.innerHTML = (i % 20 ? `<path class="leaves" d="${leaves}"/>` : '') + rib + '<g></g>';
+      f.bls = f.el.lastChild; f.b = '';
+      f.el.style.transform = `rotate(${f1(f.a + f.off)}deg)`;
+    }
+    bloomKey = '';
+  }
+  // Leaves answer the finger: the fronds beside a marker that is moving lean away from it, and stand back when it rests.
+  const LEAN = 4.2, REACH = 2.2 * FROND_STEP; // degrees at most; how far along the dial a marker is felt
+  const seen = new Map();
+  let leanTimer = 0;
+  function lean() {
+    if (!fronds.length || calm.matches) return;
+    const live = [];
+    if (app.view && app.view.phase === 'guess') {
+      const me = app.me();
+      for (const [id, v] of app.markers) if ((id === me && dragging) || (seen.has(id) && seen.get(id) !== v)) live.push(v);
+      seen.clear(); for (const [id, v] of app.markers) seen.set(id, v);
+    } else seen.clear();
+    for (let i = 1; i < 20; i++) {
+      const f = fronds[i], fv = i * FROND_STEP;
+      let off = 0;
+      for (const v of live) { const d = fv - v, far = Math.abs(d); if (far && far < REACH) off += Math.sign(d) * LEAN * (1 - far / REACH); }
+      off = Math.round(Math.max(-LEAN, Math.min(LEAN, off)) * 10) / 10;
+      if (off !== f.off) { f.off = off; f.el.style.transform = `rotate(${f1(f.a + off)}deg)`; }
+    }
+    clearTimeout(leanTimer);
+    if (live.length) leanTimer = setTimeout(lean, 240); // nothing moved for a moment: they stand back (a held finger keeps its own parted)
+  }
+  // The tree keeps the score: every point is a blossom. Two teams: the left half is the left team's, the right half
+  // the right team's, two blossoms a point. One team: the whole crown, one a point.
+  let bloomKey = '', bloomWas = null;
+  function blossom(x, y, R, cls, delay) {
+    let d = '';
+    for (let j = 0; j < 5; j++) { const a = (j * 72 - 90) * Math.PI / 180, px = x + Math.cos(a) * R * 0.55, py = y + Math.sin(a) * R * 0.55, q = R * 0.46; d += `M${f1(px - q)} ${f1(py)}a${f1(q)} ${f1(q)} 0 1 0 ${f1(2 * q)} 0a${f1(q)} ${f1(q)} 0 1 0 ${f1(-2 * q)} 0Z`; }
+    return `<g class="bl ${cls}"${delay ? ` style="animation-delay:${delay}ms"` : ''}><path class="bp" d="${d}"/><circle class="bc" cx="${f1(x)}" cy="${f1(y)}" r="${f1(R * 0.34)}"/></g>`;
+  }
+  const spot = (k) => ({ x: Math.ceil(G.r * 0.2) / 2, y: G.r * (1 - rhoOf(k)), R: Math.max(3.4, G.r * 0.027) });
+  function drawBlossoms() {
+    const view = app.view;
+    if (!G || !fronds.length || !view || !view.round) return;
+    const teams = view.mode === 'teams', score = (t) => (opening ? opening[t] : t === 'total' ? view.total : view.teams[t].score);
+    const sides = teams ? [{ from: 1, n: 9, step: 4, count: 2 * score('A') }, { from: 11, n: 9, step: 4, count: 2 * score('B') }] : [{ from: 1, n: 19, step: 7, count: score('total') }];
+    const key = [sizeKey, view.mode, sides.map((s) => s.count)].join('|');
+    if (key === bloomKey) return;
+    bloomKey = key;
+    const before = bloomWas && bloomWas.size === sizeKey && bloomWas.mode === view.mode ? bloomWas.counts : null; // only blossoms just earned open; the rest are simply there
+    bloomWas = { size: sizeKey, mode: view.mode, counts: sides.map((s) => s.count) };
+    const per = fronds.map(() => '');
+    sides.forEach((s, si) => {
+      for (let n = 0, fresh = 0; n < Math.min(s.count, s.n * RINGS.length); n++) {
+        const at = (n * s.step) % s.n, p = spot(RINGS[(Math.floor(n / s.n) + at) % RINGS.length]);
+        const isNew = before && n >= before[si];
+        per[s.from + at] += blossom(p.x, p.y, p.R, isNew ? 'new' : '', isNew ? 60 + 70 * fresh++ : 0);
+      }
+    });
+    fronds.forEach((f, i) => { if (f.b !== per[i]) { f.b = per[i]; f.bls.innerHTML = per[i]; } });
+  }
+  // What falls and what bursts at a reveal. Each piece moves once and is swept away.
+  let fxTimer = 0;
+  function shed(kind, n, from) {
+    el.fx.style.setProperty('--s', f1(Math.max(9, G.r * 0.06)) + 'px');
+    for (let j = 0; j < n; j++) {
+      const p = from(j), i = document.createElement('i'), side = Math.random() < 0.5 ? -1 : 1;
+      i.className = 'fall ' + kind;
+      i.style.cssText = `left:${f1(p.x)}px;top:${f1(p.y)}px;--dx:${f1(side * G.r * (0.05 + Math.random() * 0.16))}px;--dy:${f1(G.r * (0.3 + Math.random() * 0.3))}px;--rot:${Math.round(side * (120 + Math.random() * 240))}deg;animation-delay:${j * 45}ms`;
+      el.fx.append(i);
+    }
+  }
+  function celebrate(r) {
+    if (!G || calm.matches || r.guess === null) return;
+    const pts = r.result.points, any = (a, b) => a + Math.random() * (b - a);
+    clearTimeout(fxTimer); el.fx.textContent = '';
+    if (Math.abs(r.target - r.guess) <= DEAD_CENTRE) { // dead centre: for one second the whole tree is in flower
+      for (let i = 1; i < 20; i++) fronds[i].el.insertAdjacentHTML('beforeend', '<g class="burst">' + RINGS.map((k, j) => { const p = spot(k); return blossom(p.x, p.y, p.R * 1.25, 'gold', Math.abs(i - 10) * 22 + j * 40); }).join('') + '</g>');
+    }
+    if (pts === 4) shed('petal', 6, () => pointAt(r.target + any(-30, 30), G, G.r * any(0.7, 1.02)));
+    else if (!pts) shed('leaf', 4, () => pointAt(Math.max(40, Math.min(DIAL_MAX - 40, r.guess + any(-90, 90))), G, G.r * any(0.5, 0.92)));
+    fxTimer = setTimeout(() => { el.fx.textContent = ''; for (const f of fronds) for (const b of f.el.querySelectorAll('.burst')) b.remove(); }, 2000);
+  }
+  // A tick in the hand. Android vibrates. An iPhone has no vibrate, but since iOS 18 it ticks when a switch is flipped.
+  let ticker = null;
+  function buzz(pattern, times = 1) {
+    if (screen) return;
+    if (navigator.vibrate) { if (!navigator.userActivation || navigator.userActivation.hasBeenActive) navigator.vibrate(pattern); return; }
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    if (!ticker) { ticker = document.createElement('label'); ticker.style.display = 'none'; ticker.setAttribute('aria-hidden', 'true'); ticker.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.append(ticker); }
+    ticker.click();
+    for (let i = 1; i < times; i++) setTimeout(() => ticker.click(), i * 70);
+  }
   // The card's two ends: a word is never broken and the lines stay few; the type steps down until both ends fit.
   const lineCount = (e) => { const q = document.createRange(); q.selectNodeContents(e); return new Set([...q.getClientRects()].map((b) => Math.round(b.top))).size; };
   function fitEnds(force) {
@@ -275,7 +400,7 @@ export function mount(root, app) {
     if (key === underKey) return;
     underKey = key;
     const g = G;
-    let s = ground(g, screen ? M.inset : 0) + crown(g);
+    let s = ground(g, screen ? M.inset : 0);
     if (target !== undefined) s += flower(g, target, M.clear - M.dot - 3, bloom);
     bloom = false; targetShown = target !== undefined;
     el.under.innerHTML = s;
@@ -481,7 +606,7 @@ export function mount(root, app) {
   });
 
   // ----- sound (big screen, after one click) and vibration (phones) -----
-  let sound = null, prev = null, ring = null;
+  let sound = null, prev = null, ring = null, party = false;
   const soundBtn = $('[data-sound]');
   soundBtn.addEventListener('click', async () => {
     const { createSound } = await import('./sound.js');
@@ -493,32 +618,33 @@ export function mount(root, app) {
       // nothing about the result shows until the flower has opened: not the score, not the points, not the bet
       if (last && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible') {
         opening = last;
-        clearTimeout(openTimer); openTimer = setTimeout(opened, 1500);
+        clearTimeout(openTimer); openTimer = setTimeout(opened, 700);
       }
     }
     if (screen) {
-      if (sound && name === 'reveal') { if (opening) ring = () => sound.reveal(data.points, data.betWon); else sound.reveal(data.points, data.betWon); }
-    } else if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) {
-      navigator.vibrate(name === 'reveal' ? [80, 60, 120] : name === 'turn' ? 200 : 60);
-    }
+      const r = app.view.round, play = () => sound.reveal(data.points, data.betWon, r.guess !== null && Math.abs(r.target - r.guess) <= DEAD_CENTRE);
+      if (sound && name === 'reveal') { if (opening) ring = play; else play(); }
+    } else if (name === 'reveal') buzz([50, 40, 90], 2);
+    else if (name === 'turn') buzz(200, 2);
+    else buzz(40);
+    if (name === 'reveal' && !opening) party = true; // this screen already showed the flower (the clue giver): no wait
+    if (name === 'lock' && !calm.matches) { el.dial.classList.remove('thunk'); void el.dial.offsetWidth; el.dial.classList.add('thunk'); } // the needle lands
   });
   function opened() {
     if (!opening) return;
     opening = null; clearTimeout(openTimer);
     if (ring) { ring(); ring = null; }
+    const rose = $$('.num[data-was]');
     render();
+    for (const n of rose) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } // the new score lands
+    if (app.view && app.view.phase === 'reveal') celebrate(app.view.round);
   }
   el.under.addEventListener('animationend', (e) => { if (e.animationName === 'show') opened(); });
   function soundFor(view) {
     if (!sound) return;
     const was = prev || {};
     if (view.players.length > (was.players || 0) && was.players !== undefined) sound.join(view.players.length);
-    const hk = view.hold ? view.hold.startAt : 0;
-    if (hk && hk !== was.hold) sound.roll(view.hold.endAt - app.serverNow());
-    else if (!hk && was.hold) {
-      const locked = (was.phase === 'guess' && view.phase !== 'guess') || (was.phase === 'bet' && view.phase !== 'bet');
-      if (locked && view.phase !== 'reveal') sound.lock(); else if (!locked) sound.rollStop();
-    }
+    if ((was.phase === 'guess' && (view.phase === 'bet' || view.phase === 'reveal')) || (was.phase === 'bet' && view.phase === 'reveal')) sound.lock();
     if (view.phase === 'over' && was.phase !== 'over' && was.phase) sound.over();
   }
 
@@ -567,7 +693,8 @@ export function mount(root, app) {
       if (opening) return '';
       // the needle is what scores: the points are named after the petal it landed on
       const res = r.result, other = r.team === 'A' ? 'B' : 'A', pts = res.points || 0;
-      let h = `<span class="won"><b class="num">${pts ? '+' + pts : '0'}</b><span>${pts ? (teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone') : 'The needle missed'}</span></span>`;
+      const say = reaction(view);
+      let h = `<span class="won${r.bet ? ' two' : ''}"><b class="num">${pts ? '+' + pts : '0'}</b><span class="what"><span>${pts ? (teams ? 'for ' + esc(view.teams[r.team].name) : 'for everyone') : 'The needle missed'}</span>${say ? `<em class="say">${esc(say)}</em>` : ''}</span></span>`;
       if (r.bet) h += `<span class="bet">${esc(view.teams[other].name)} bet ${r.bet.side} and ${res.betWon ? 'scored 1' : 'missed'}.</span>`;
       return h;
     }
@@ -694,7 +821,7 @@ export function mount(root, app) {
       $('[data-actions]').classList.toggle('none', !$$('[data-actions] button').some((b) => !b.hidden));
       el.dial.classList.toggle('drag', canDrag());
       measure();
-      drawUnder(); drawMarkers();
+      drawUnder(); drawBlossoms(); drawMarkers(); lean();
     }
 
     setText(el.end.querySelector('span'), el.end.classList.contains('nudge') ? 'Hold, don’t tap' : 'Hold to end game');
@@ -713,10 +840,11 @@ export function mount(root, app) {
         for (const f of [endFill, ohFill]) { f.dataset.k = k; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = `fillx ${dur}ms linear ${delay}ms both`; }
       }
     } else for (const f of [endFill, ohFill]) { f.style.animation = 'none'; f.dataset.k = ''; }
+    if (party) { party = false; if (view.phase === 'reveal' && which === 'play') celebrate(view.round); }
     soundBtn.hidden = !(screen && !sound);
     root.dataset.sound = sound ? 'on' : 'off';
     soundFor(view);
-    prev = { players: view.players.length, hold: view.hold ? view.hold.startAt : 0, phase: view.phase };
+    prev = { players: view.players.length, phase: view.phase };
   }
 
   function renderConn(status) {
@@ -729,7 +857,7 @@ export function mount(root, app) {
   }
 
   app.on('view', render);
-  app.on('markers', drawMarkers);
+  app.on('markers', () => { drawMarkers(); lean(); });
   app.on('status', renderConn);
   renderConn(app.status);
   if (app.view) render();

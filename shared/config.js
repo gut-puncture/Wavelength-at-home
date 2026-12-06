@@ -10,6 +10,7 @@ export const TARGET_MAX = 950;
 // How far the needle may be from the target for each score: [distance, points]
 export const BANDS = [[40, 4], [100, 3], [160, 2]];
 export const BET_POINTS = 1;
+export const DEAD_CENTRE = 8;           // a needle this close to the target is dead centre: no extra points, the screens make a fuss
 export const WIN_SCORE = 10;           // two teams: first to this
 export const TOGETHER_CARDS = 7;       // 2-3 players: this many cards, then a rating
 

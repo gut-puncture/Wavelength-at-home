@@ -204,7 +204,9 @@ Any phone: press and hold "Hold to end game" for 3 seconds. Every other phone sh
 | Moment | What people should feel | What the product does |
 |---|---|---|
 | **The reveal** (the one bold moment) | A gasp, then blame: "Priya was RIGHT and we ignored her" | The target opens at the same instant on every phone and the big screen, with everyone's named markers still on the dial and the closest one marked. Sound from the big screen, a buzz on Android phones. All the look's boldness is spent here |
-| The lock | A drumroll; a dare to object | 0.8 s hold, filling on every phone at once; anyone can break it by moving |
+| The lock | A dare to object, then a bloom | 0.8 s hold, filling on every phone at once; anyone can break it by moving. One short rising note on the big screen, then the flower opens in one burst |
+| The tree | "We're winning" without reading a number | Every point is a blossom on the tree; by the end it is in flower |
+| The line | A laugh on the tenth round | One quiet line under the points, with real names, taken in turn so it does not come round again soon. The laptop sends two facts for it with the result: how many rounds tonight scored the same, and how many 4s this clue giver has had |
 | The shared dial | "Why is Rohan all the way over there?" | Your marker is under your finger instantly; everyone else's move live |
 | Joining | "That was it?" | Scan, name, in. Your name appears on the big screen |
 | Again | Nobody asks "how do we restart" | One tap, same teams |
