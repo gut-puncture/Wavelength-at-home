@@ -56,7 +56,7 @@ There is no host. Anyone starts the game; the next clue giver starts each round.
 | reveal | next | the next clue giver; anyone if that person is long away | 2.5 s after the reveal | Game decided: go to **over**. Otherwise next round: **clue**, given by the first in the team's line whose phone is here (anyone passed over keeps their place) |
 | over | again | any player | 2 or more here | New game, same teams, other team first. Go to **clue** |
 | over | to_lobby | any player | | Back to **lobby** to change teams |
-| clue, guess, bet, reveal | end_hold / end_release | any player | | Held 3 s: go to **over**, marked "ended early" |
+| clue, guess, bet, reveal | end_hold / end_release | any player | | Held 1.5 s: go to **over**, marked "ended early" |
 | clue, guess, bet, reveal | end_cancel | any player | someone is holding | The hold is cancelled |
 | any | join | a phone with no seat | as in lobby | Seat on the smaller team; plays from the next round |
 | any | connection lost or back | | | Here or away changes; the seat stays |
@@ -197,7 +197,7 @@ Everyone is one team. The clue giver rotates through all players; the others gue
 
 ### Ending early
 
-Any phone: press and hold "Hold to end game" for 3 seconds. Every other phone shows "<name> is ending the game. Tap anywhere to stop them." One tap cancels. The big screen says "Tap any phone in the game to stop them."
+Any phone: press and hold "Hold to end game" for 1.5 seconds. Every other phone shows "<name> is ending the game. Tap anywhere to stop them." One tap cancels. The big screen says "Tap any phone in the game to stop them."
 
 ## Delight
 

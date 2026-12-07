@@ -16,7 +16,7 @@ export const TOGETHER_CARDS = 7;       // 2-3 players: this many cards, then a r
 
 export const HOLD_MS = 600;            // press-and-hold to lock a guess or a bet
 export const HOLD_CANCEL_MOVE = 10;    // a marker moving this far (1.0 on the dial) cancels a hold
-export const END_HOLD_MS = 3000;       // press-and-hold to end the game
+export const END_HOLD_MS = 1500;       // press-and-hold to end the game
 export const AWAY_GRACE_MS = 10000;    // a phone away this long stops holding the room up
 export const BET_WAIT_MS = 20000;      // after this the guessing team may reveal without a bet
 export const REVEAL_LEAD_MS = 250;     // the reveal is scheduled this far ahead so every screen starts together

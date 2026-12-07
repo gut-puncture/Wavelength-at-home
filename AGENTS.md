@@ -2,6 +2,22 @@
 
 A party game for one living room. Three to twelve friends join from their phones on the home Wi-Fi; one person gives a spoken clue for a hidden spot on a dial between two ends ("Snack | Full meal"), and the team drags markers to guess where it is. It runs from one command on Shailesh's laptop; a TV or the laptop screen can act as the big screen, but phones are complete without it.
 
+## Setting it up for someone to play
+
+If a person asked you to set this game up so they can play, this is all you need. You do not need to read the code.
+
+1. Check `node --version` is 22 or newer. If not, install the current Node LTS first.
+2. Start it, and keep it running for the whole party (run it in the background or in its own terminal):
+   `npx -y github:gut-puncture/Wavelength-at-home`
+   From a clone, `npm install` and then `npm start` do the same.
+3. It prints a join link such as `http://192.168.1.19:3210` and a QR code, and opens the big screen in the browser. Give the person the link.
+4. Tell them: every phone must be on the same Wi-Fi as this computer. Each person opens the link or scans the code, types a name, and anyone taps Start. Three to twelve players.
+5. If phones cannot open the link, the computer's firewall is blocking it. On a Mac, allow incoming connections for Node when asked (or in System Settings > Network > Firewall); on Windows, allow Node on private networks. Guest Wi-Fi often blocks phones from reaching each other; use the main network.
+
+Options: `--new` forgets a saved game, `--port 4000` picks the port, `--no-open` skips opening the big screen. Stop with Ctrl+C. The game in progress is saved and survives a restart for six hours.
+
+## Working on the code
+
 The name lives only in `shared/config.js` (`GAME_NAME`). It must never be "Wavelength", and the look must not copy that game's art.
 
 ## Priorities, in order

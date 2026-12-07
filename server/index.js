@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // The one command: serves the pages, runs the room, prints the join link and QR code.
 //   npm start            (options: --port 3210  --no-open  --new  --data <folder>  --cards <folder>)
 import http from 'node:http';
@@ -331,7 +332,7 @@ server.on('listening', () => {
   console.log(`  Big screen (this laptop or a TV): ${screen}`);
   if (room.players.length) console.log(`  Picked up the saved game (${room.players.length} players). For a clean start: npm start -- --new`);
   console.log('  To stop: Ctrl+C\n');
-  if (!flag('no-open') && process.platform === 'darwin') execFile('open', [screen], () => {});
+  if (!flag('no-open')) { const [cmd, ...a] = process.platform === 'darwin' ? ['open'] : process.platform === 'win32' ? ['cmd', '/c', 'start', ''] : ['xdg-open']; execFile(cmd, [...a, screen], () => {}); }
   changed();
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { saveNow(); } catch { /* best effort */ } process.exit(0); });
