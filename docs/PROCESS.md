@@ -35,7 +35,7 @@ While Shailesh is away, the builder keeps going on work his answer cannot change
 
 The main test is the person-like run: it drives the real app the way a person does, with real taps, slides and holds on a phone browser.
 
-Command: `node checks/person/run.js` (about 2 minutes: 3 seats, 4 rounds, on Safari's engine and on Chrome). Options: `--seats 4`, `--rounds 8`, `--seed 2`, `--engine webkit`, `--say`, `--style "palm on the edge"`. First time only: `npx playwright-core install webkit` (320 MB). The generic method is the `person-like-testing` skill.
+Command: `node checks/person/run.js` (about 5.5 minutes: 3 seats, 4 rounds, on Safari's engine, on Chrome, and on a real iPhone screen). While working, run one lane: `--engine webkit` or `--engine chrome` (about 1 minute each), or `--engine ios` (about 3 minutes: real Mobile Safari in the iOS Simulator, needs Xcode, no sudo). Options: `--seats 4`, `--rounds 8`, `--seed 2`, `--device "iPhone 17e"`, `--say`, `--style "palm on the edge"`. First time only: `npx playwright-core install webkit` (320 MB). The generic method is the `person-like-testing` skill.
 
 - One scripted person plays every seat, reading each screen's words to decide what to do.
 - They find a button by its words and the dial by its picture, and touch near the middle, not the centre. They never ask the code.
@@ -44,7 +44,8 @@ Command: `node checks/person/run.js` (about 2 minutes: 3 seats, 4 rounds, on Saf
 - The person has habits: lets go early, changes their mind, overshoots, rests a thumb or the holding hand on the screen, slides off the edge, sweeps over words, fiddles while waiting.
 - After each gesture it checks for accidents: selected text, a scrolled or zoomed page.
 - It reports feel as numbers for a person to judge: touch to visible change, hold length, controls under 44 px or closer than 8 px.
-- Playwright's WebKit is not iPhone Safari. It cannot see the long-press callout, a touch the system takes, or Safari's bars. Shailesh's tries cover those, or the same run on his iPhone by cable (`safaridriver`).
+- On the iPhone lane one seat plays on the phone's whole screen, Safari's bars and keyboard included. It also does what only a phone does: a long press on words, the home screen and back with a finger on the dial, Safari throwing the tab away.
+- It cannot judge feel, real speed, a call or a lock mid-touch, or old phones. Shailesh's tries cover those.
 - When a person finds a fault it missed, add the habit that would have found it, and nothing else.
 
 The robot run (`npm run play`) stays as the check that the game never gets stuck when phones sleep, drop or rejoin. Use the quick form while working and the full form once, at step 5. If a run fails and the cause is not found in ten minutes, decide whether the check or the product is wrong before running it again. Add a check only for a bug that reached a person.
