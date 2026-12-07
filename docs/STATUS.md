@@ -14,6 +14,12 @@ GPT 6.2 Astra read the code once. Fixed from its list: a marker placed as the Wi
 
 Checked after these changes: the quick robot run and the quick speed table. The numbers below are from the full runs on 2026-12-06, when the hold was 1.5 s.
 
+## Speed for real use (2026-12-07)
+
+After the first play the game felt slow although `npm run perf` passed. `node checks/perf-net.js` now measures with Wi-Fi between the phones and the laptop; the two bundles of work, with today's numbers and targets, are in `docs/PERF_BUNDLES.md`.
+
+Budget change by the lead: a waiting screen may run one tiny check of its line about every 4 s (still no frames and no animations). It was 0. Reason: without it, a phone whose line died silently only notices when someone touches it, and shows a stale game until then.
+
 ## Delight, on the key screen only (2026-12-07)
 
 Built for guessing and the reveal, on phones and the big screen; waiting for Shailesh's yes before it spreads to the lobby, the join screen and the end.

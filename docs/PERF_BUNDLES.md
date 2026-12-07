@@ -22,16 +22,16 @@ Three fingers move for 7 s: one sweeps the whole dial fast, one wanders, one mov
 
 | Number (busy Wi-Fi unless said) | Today | Target |
 |---|---|---|
-| Frames where a friend's marker stands still while the finger moves | 63 to 68% | 5% |
-| Leaps to catch up, per marker per second | 4.6 to 6.0 | 0.5 |
-| Marker's distance from the finger's path, 95 in 100 | 10 to 15% of the dial | 2% |
+| Frames where a friend's marker stands still while the finger moves | 63 to 68% | 1% |
+| Leaps to catch up, per marker per second | 4.6 to 6.0 | 0.2 |
+| Marker's distance from the finger's path, 95 in 100 | 10 to 15% of the dial | 1% |
 | The same, 99 in 100 | 28 to 43% of the dial | 6% |
 | Frames standing still, laptop only | 49 to 50% | 2% |
 | Distance from the path, 95 in 100, laptop only | 2.7 to 3.9% | 1% |
 
 Must hold:
 
-- Marker's delay behind the finger: at most 150 ms on busy Wi-Fi (today 100 to 116) and 110 ms on the laptop alone (today 76 to 80).
+- Marker's delay behind the finger: at most 10 ms more than today, so 126 ms on busy Wi-Fi (today 100 to 116) and 90 ms on the laptop alone (today 76 to 80). Smoothness comes from predicting the finger and correcting, not from holding positions back.
 - No change at all: frames over 33 ms on the watching phone (0); work on a watching phone 1.5 s after the fingers lift (0); position messages from one finger (30 a second); messages to a watcher (30 a second).
 - Bytes to a watcher: at most 600 a second (today 412). Laptop load with 3 fingers: at most 2.5% of a core (today 1.6%).
 - Every row of `npm run perf -- --quick` within its budget; touch to own marker drawn stays under 8 ms (today 3.7 to 5.8).
@@ -48,22 +48,22 @@ One slowed phone watches the guess on busy Wi-Fi while seven things happen to it
 | Number | Today | Target |
 |---|---|---|
 | Short interruptions (the first four kinds) that put up the full-screen cover | 57%, 16 of 28 | 0 |
-| Phone back (unlocked, or line reset) to the live game, 95 in 100 | 466 to 691 ms | 150 ms |
+| Phone back (unlocked, or line reset) to the live game, 95 in 100 | 466 to 691 ms | 100 ms |
 | Out of range 10 s: live again after Wi-Fi returns | never by itself; only after a touch | 1 s, by itself |
-| Page thrown away: reload to the right screen, worst of 6 | 453 ms (300 to 620 across runs) | 200 ms |
+| Page thrown away: reload to the right screen, worst of 6 | 453 ms (300 to 620 across runs) | 150 ms |
 
 Must hold:
 
 - A laptop that is really gone is still announced: in the 2 s restart the cover is up for at least 300 ms (today 2.1 s), and the phone is live within 300 ms of the laptop's return (today 145 ms at worst).
 - After all the interruptions the game plays on to the next reveal (today yes).
-- Every row of `npm run perf -- --quick` within its budget, with one exception that the lead must allow first: noticing a dead line without a touch needs one timer on a waiting screen, about once every 4 s. Today that row's budget is 0.
+- Every row of `npm run perf -- --quick` within its budget. The waiting-screen row allows one tiny check of the line about every 4 s, with no frames and no animations (the lead changed it from 0 on 2026-12-07; the reason is in `docs/STATUS.md`).
 - `npm run play -- --quick` and `node checks/person/run.js` pass. A player stays their phone: no seat is lost.
 
 Files: `client/core/net.js`, `client/core/app.js`, `client/look/gulmohar/look.js` (the cover only), `look.css`, `client/index.html`, `client/main.js`, `server/index.js` (connections only). Not in scope: `server/game.js`, `checks/`, the words on the cover.
 
 Command: `node checks/perf-net.js --only back` (about 4 minutes; `--quick` about 1).
 
-People will see one change: for the first second or so of a lost line the game stays on screen as it was, and the cover appears only if the line is still down after that.
+People will see one change, which Shailesh's lead agreed: for about the first second of a lost line the game stays on screen as it was, and the cover appears only if the line is still down after that.
 
 ## Measured and already good
 
