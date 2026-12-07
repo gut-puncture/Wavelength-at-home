@@ -7,7 +7,7 @@ Last rewritten 2026-12-06, when the game was handed to Shailesh for its first re
 He played on his iPhone (Safari) with laptop browsers as the other players. Fixed from his list:
 - The dial that stopped answering. Not reproduced as he met it: on Safari's engine at iPhone size a guesser places, drags and locks on every turn. One cause was found and shown there: a touch whose end never reaches the page left the dial deaf for the rest of the night. Now a fresh touch always takes over, the end of a touch is heard anywhere on the page, and leaving the page ends it. A touch on a screen that has heard nothing from the laptop for 5 s also checks the line. His iPhone must confirm.
 - A sliding or resting finger selects nothing: no text selection, callout or double-tap zoom anywhere but the name boxes. His iPhone must confirm.
-- Hold to lock is 0.8 s (was 1.5 s).
+- Hold to lock is 0.6 s (was 0.8 s; 1.5 s before that).
 - More room on phones: wider side margins with the crown in the same column as the words, and more space around the sentence, the button and the bottom row.
 
 GPT 6.2 Astra read the code once. Fixed from its list: a marker placed as the Wi-Fi dropped is sent again; sliding off a hold button cancels the hold; a locked marker no longer follows a finger still on the dial; a lock can no longer land with no marker left; the bottom row shows on iPhones older than iOS 15.4; the big screen no longer says "Tap anywhere". Left: the dial on a phone turned sideways (the game is upright only), and Play again with lopsided teams after people leave (Skip this turn already gets past it).

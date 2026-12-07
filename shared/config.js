@@ -14,7 +14,7 @@ export const DEAD_CENTRE = 8;           // a needle this close to the target is 
 export const WIN_SCORE = 10;           // two teams: first to this
 export const TOGETHER_CARDS = 7;       // 2-3 players: this many cards, then a rating
 
-export const HOLD_MS = 800;            // press-and-hold to lock a guess or a bet
+export const HOLD_MS = 600;            // press-and-hold to lock a guess or a bet
 export const HOLD_CANCEL_MOVE = 10;    // a marker moving this far (1.0 on the dial) cancels a hold
 export const END_HOLD_MS = 3000;       // press-and-hold to end the game
 export const AWAY_GRACE_MS = 10000;    // a phone away this long stops holding the room up
