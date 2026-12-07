@@ -5,18 +5,8 @@ import { needle } from '/shared/rules.js';
 import { connect } from './net.js';
 import { askIfSeat } from './claim.js';
 
-function phoneSecret() {
-  const make = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  try {
-    let s = localStorage.getItem('tz.phone');
-    if (!s) { s = make(); localStorage.setItem('tz.phone', s); }
-    return s;
-  } catch { return make(); } // storage blocked: the seat can still be taken back by name
-}
-
 export function createApp() {
-  const role = location.pathname === '/screen' ? 'screen' : 'phone';
-  const secret = role === 'phone' ? phoneSecret() : null;
+  const { role } = window.tzLine;
   const listeners = { view: [], markers: [], status: [], fx: [], refused: [] };
   const emit = (name, a, b) => { for (const fn of listeners[name]) fn(a, b); };
   const app = {
@@ -77,7 +67,8 @@ export function createApp() {
   }
 
   const net = connect({
-    hello: () => { haveOffset = false; return { t: 'hello', role, s: secret }; },
+    line: window.tzLine,
+    hello: () => { haveOffset = false; },
     onStatus(s) { app.status = s; emit('status', s); },
     onMessage(text) {
       if (text[0] === 'm') {

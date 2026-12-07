@@ -2,7 +2,7 @@
 //   npm start            (options: --port 3210  --no-open  --new  --data <folder>  --cards <folder>)
 import http from 'node:http';
 import os from 'node:os';
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -88,25 +88,65 @@ const TYPES = {
 };
 const COMPRESS = new Set(['.html', '.js', '.css', '.svg', '.json']);
 const fileCache = new Map();
-function loadFile(file, look = '') {
-  let st;
-  try { st = statSync(file); } catch { return null; }
-  if (!st.isFile()) return null;
-  const hit = fileCache.get(file + look);
-  if (hit && hit.mtime === st.mtimeMs) return hit;
-  const ext = path.extname(file);
-  let body = readFileSync(file);
-  if (ext === '.html') body = Buffer.from(body.toString('utf8').replaceAll('%GAME_NAME%', GAME_NAME).replaceAll('%LOOK%', look));
+// Snapshot the small asset tree together so each module imports the same edition as its page.
+let assets;
+function readAssets() {
+  const files = new Map(), hash = createHash('sha256');
+  function visit(dir) {
+    for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = path.join(dir, item.name);
+      if (item.isDirectory()) visit(file);
+      else if (item.isFile()) {
+        const body = readFileSync(file);
+        files.set(file, body);
+        hash.update(path.relative(ROOT, file) + '\0' + body.length + '\0').update(body);
+      }
+    }
+  }
+  visit(path.join(ROOT, 'client')); visit(path.join(ROOT, 'shared'));
+  const version = hash.digest('hex').slice(0, 20);
+  if (assets?.version !== version) {
+    assets = { version, files };
+    fileCache.clear();
+  }
+}
+function loadFile(file, look, version) {
+  const key = file + '|' + look + '|' + version;
+  const hit = fileCache.get(key);
+  let body, mtime;
+  if (version) {
+    if (hit) return hit;
+    body = assets.files.get(file);
+    if (!body) return null;
+  } else {
+    let st;
+    try { st = statSync(file); } catch { return null; }
+    if (!st.isFile()) return null;
+    mtime = st.mtimeMs;
+    if (hit && hit.mtime === mtime) return hit;
+    body = readFileSync(file);
+  }
+  const ext = path.extname(file), suffix = '?v=' + version;
+  if (ext === '.html') {
+    body = Buffer.from(body.toString().replaceAll('%GAME_NAME%', GAME_NAME).replaceAll('%LOOK%', look)
+      .replace(/((?:href|src)="\/[^"]+\.(?:css|js))"/g, '$1' + suffix + '"'));
+  } else if (version && ext === '.js') {
+    // Includes relative imports and the template literal that selects the look.
+    body = Buffer.from(body.toString().replace(/(\bfrom\s+|\bimport\(\s*)(['"`])((?:\/|\.\.?\/)[^'"`\n]+\.js)\2/g,
+      (_, start, quote, spec) => start + quote + spec + suffix + quote));
+  } else if (version && ext === '.css') {
+    body = Buffer.from(body.toString().replace(/url\((\/[^)]+)\)/g, 'url($1' + suffix + ')'));
+  }
   const entry = {
-    mtime: st.mtimeMs, body, type: TYPES[ext] || 'application/octet-stream',
+    mtime, body, type: TYPES[ext] || 'application/octet-stream',
     gz: COMPRESS.has(ext) ? gzipSync(body, { level: 9 }) : null,
     etag: '"' + createHash('sha1').update(body).digest('base64url').slice(0, 16) + '"',
   };
-  fileCache.set(file + look, entry);
+  fileCache.set(key, entry);
   return entry;
 }
-function send(req, res, entry) {
-  const headers = { 'Content-Type': entry.type, 'Cache-Control': 'no-cache', ETag: entry.etag };
+function send(req, res, entry, immutable) {
+  const headers = { 'Content-Type': entry.type, 'Cache-Control': immutable ? 'max-age=31536000, immutable' : 'no-cache', ETag: entry.etag, Vary: 'Accept-Encoding' };
   if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, headers); return res.end(); }
   const gz = entry.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   if (gz) headers['Content-Encoding'] = 'gzip';
@@ -126,7 +166,8 @@ const server = http.createServer((req, res) => {
       return res.end(body);
     }
     let file, look = '';
-    if (p === '/' || p === '/screen') {
+    const page = p === '/' || p === '/screen' || p === '/index.html';
+    if (page) {
       file = path.join(ROOT, 'client', 'index.html');
       // the page is written for one look: the one asked for with ?look=, if that folder exists, else the default
       const asked = url.searchParams.get('look') || '';
@@ -135,9 +176,12 @@ const server = http.createServer((req, res) => {
     else if (p.startsWith('/shared/')) file = path.join(ROOT, p);
     else file = path.join(ROOT, 'client', p);
     const okRoot = file.startsWith(path.join(ROOT, 'client') + path.sep) || file.startsWith(path.join(ROOT, 'shared') + path.sep);
-    const entry = okRoot ? loadFile(file, look) : null;
+    const requested = url.searchParams.get('v');
+    if (page || (requested && !assets)) readAssets();
+    const version = page || (requested && requested === assets?.version) ? assets.version : '';
+    const entry = okRoot ? loadFile(file, look, version) : null;
     if (!entry) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-    send(req, res, entry);
+    send(req, res, entry, !page && !!version);
   } catch (e) {
     console.error('Page request failed:', e);
     res.writeHead(500); res.end();
@@ -184,6 +228,15 @@ function flushMoves() {
   for (const ws of sockets) if (ws.readyState === 1 && ws.role) ws.send(msg);
 }
 
+function greet(ws, role, secret) {
+  ws.role = role === 'screen' ? 'screen' : 'phone';
+  ws.secret = ws.role === 'phone' && typeof secret === 'string' ? secret : null;
+  const p = ws.secret ? game.bySecret(room, ws.secret) : null;
+  ws.pid = p ? p.id : null;
+  ws.send(JSON.stringify({ t: 'hi', name: GAME_NAME, url: joinUrl() }));
+  if (refreshPresence(p)) changed(); else sendView(ws);
+}
+
 function onMessage(ws, text) {
   if (text[0] === 'm') { // "m512": this phone's marker moved to 512
     const p = playerOf(ws);
@@ -214,12 +267,7 @@ function onMessage(ws, text) {
   if (!msg || typeof msg !== 'object') return;
   const refuse = (why, extra) => ws.send(JSON.stringify({ t: 'no', n: msg.n, why, ...extra }));
   if (msg.t === 'hello') {
-    ws.role = msg.role === 'screen' ? 'screen' : 'phone';
-    ws.secret = ws.role === 'phone' && typeof msg.s === 'string' ? msg.s : null;
-    const p = ws.secret ? game.bySecret(room, ws.secret) : null;
-    ws.pid = p ? p.id : null;
-    ws.send(JSON.stringify({ t: 'hi', name: GAME_NAME, url: joinUrl() }));
-    if (refreshPresence(p)) changed(); else sendView(ws);
+    greet(ws, msg.role, msg.s);
     return;
   }
   if (!ws.role) return;
@@ -243,7 +291,7 @@ function onMessage(ws, text) {
   }
 }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   ws.role = null; ws.pid = null; ws.visible = true; ws.alive = true;
   sockets.add(ws);
   ws.on('pong', () => { ws.alive = true; });
@@ -253,6 +301,9 @@ wss.on('connection', (ws) => {
   });
   ws.on('close', () => { sockets.delete(ws); if (refreshPresence(playerOf(ws))) changed(); });
   ws.on('error', () => {});
+  const query = new URL(req.url, 'http://x').searchParams, role = query.get('r');
+  ws.visible = query.get('h') !== '1'; // opened with its screen off
+  if (role === 'phone' || role === 'screen') greet(ws, role, query.get('s'));
 });
 // A phone that dropped off the Wi-Fi without saying goodbye is noticed within 8 seconds.
 setInterval(() => {

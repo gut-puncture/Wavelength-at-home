@@ -20,6 +20,8 @@ After the first play the game felt slow although `npm run perf` passed. `node ch
 
 Budget change by the lead: a waiting screen may run one tiny check of its line about every 4 s (still no frames and no animations). It was 0. Reason: without it, a phone whose line died silently only notices when someone touches it, and shows a stale game until then.
 
+Both bundles are built. Friends' markers now move on almost every frame, and a phone that comes back no longer shows the full-screen cover for a short break; the before, now and target numbers are in `docs/PERF_BUNDLES.md`. Still short of target: on busy Wi-Fi a friend's marker strays from the finger's path as much as before, and a full reload takes 150 to 310 ms.
+
 ## Delight, on the key screen only (2026-12-07)
 
 Built for guessing and the reveal, on phones and the big screen; waiting for Shailesh's yes before it spreads to the lobby, the join screen and the end.

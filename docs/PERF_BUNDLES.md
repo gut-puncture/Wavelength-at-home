@@ -20,14 +20,16 @@
 
 Three fingers move for 7 s: one sweeps the whole dial fast, one wanders, one moves and stops. The watching phone is compared with each finger's true path, after allowing for one fixed delay.
 
-| Number (busy Wi-Fi unless said) | Today | Target |
-|---|---|---|
-| Frames where a friend's marker stands still while the finger moves | 63 to 68% | 1% |
-| Leaps to catch up, per marker per second | 4.6 to 6.0 | 0.2 |
-| Marker's distance from the finger's path, 95 in 100 | 10 to 15% of the dial | 1% |
-| The same, 99 in 100 | 28 to 43% of the dial | 6% |
-| Frames standing still, laptop only | 49 to 50% | 2% |
-| Distance from the path, 95 in 100, laptop only | 2.7 to 3.9% | 1% |
+| Number (busy Wi-Fi unless said) | Before | Now | Target |
+|---|---|---|---|
+| Frames where a friend's marker stands still while the finger moves | 63 to 68% | 2.9 to 4.5% | 1% |
+| Leaps to catch up, per marker per second | 4.6 to 6.0 | 1.0 to 2.4 | 0.2 |
+| Marker's distance from the finger's path, 95 in 100 | 10 to 15% of the dial | 9.5 to 21% | 1% |
+| The same, 99 in 100 | 28 to 43% of the dial | about 43% | 6% |
+| Frames standing still, laptop only | 49 to 50% | 0.4 to 1.5% | 2% |
+| Distance from the path, 95 in 100, laptop only | 2.7 to 3.9% | 2.2 to 3.8% | 1% |
+
+"Now" is the range over the runs of 2026-12-07 after the work. On busy Wi-Fi the distance from the path did not move: it is set by the 80 to 250 ms stalls, during which no phone can know where the finger went. The delay is now 80 to 92 ms on busy Wi-Fi and 52 to 68 ms on the laptop alone.
 
 Must hold:
 
@@ -45,12 +47,12 @@ Command: `node checks/perf-net.js --only smooth` (about 40 s).
 
 One slowed phone watches the guess on busy Wi-Fi while seven things happen to it, 2 to 8 times each: it sleeps and the line is closed meanwhile; it sleeps and the line dies silently; the line is reset while awake; Wi-Fi stalls for 3 s; it is out of range for 10 s; the laptop restarts the game; the page is thrown away and loads again.
 
-| Number | Today | Target |
-|---|---|---|
-| Short interruptions (the first four kinds) that put up the full-screen cover | 57%, 16 of 28 | 0 |
-| Phone back (unlocked, or line reset) to the live game, 95 in 100 | 466 to 691 ms | 100 ms |
-| Out of range 10 s: live again after Wi-Fi returns | never by itself; only after a touch | 1 s, by itself |
-| Page thrown away: reload to the right screen, worst of 6 | 453 ms (300 to 620 across runs) | 150 ms |
+| Number | Before | Now | Target |
+|---|---|---|---|
+| Short interruptions (the first four kinds) that put up the full-screen cover | 57%, 16 of 28 | 0 of 28 | 0 |
+| Phone back (unlocked, or line reset) to the live game, 95 in 100 | 466 to 691 ms | 77 to 164 ms | 100 ms |
+| Out of range 10 s: live again after Wi-Fi returns | never by itself; only after a touch | 0.6 to 0.7 s, by itself | 1 s, by itself |
+| Page thrown away: reload to the right screen, worst of 6 | 453 ms (300 to 620 across runs) | 146 to 312 ms | 150 ms |
 
 Must hold:
 
