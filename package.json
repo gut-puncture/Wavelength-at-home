@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "bin": { "thoda-zyada": "server/index.js" },
+  "files": ["server", "client", "shared", "cards"],
   "scripts": {
     "start": "node server/index.js",
     "play": "node checks/play.js",
