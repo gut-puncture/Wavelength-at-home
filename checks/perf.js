@@ -27,7 +27,8 @@ const BUDGET = {
   heapGrowthMB: 2,        // 6  growth from round 5 to round 30
   backMs: 1000,           // 7  unlock or Wi-Fi return to the right screen
   refreshMs: 1500,        // 7  the same after a full refresh
-  idleWork: 0,            // 8  frames drawn and timers started on a waiting screen
+  idleWork: 0,            // 8  frames drawn and animations running on a waiting screen
+  idleTimers: 2,          // 8  timers started there in 5 s: one tiny check of the line about every 4 s (the lead, 2026-12-07; reason in docs/STATUS.md)
   serverCpuPct: 5,        // 9  share of one processor core, 12 phones connected, 6 fingers dragging
   moveBytes: 64,          // 9  one dial message
   movesPerSec: 30,        // 9  dial messages a second from one finger
@@ -219,8 +220,8 @@ try {
   await perf(waiter, () => { const P = window.__perf; P.raf = 0; P.timers = 0; P.counting = true; });
   await sleep(5000);
   const idle = await perf(waiter, () => { const P = window.__perf; P.counting = false; return { raf: P.raf, timers: P.timers, animations: document.getAnimations().filter((a) => a.playState === 'running').length }; });
-  const idleWork = idle.raf + idle.timers + idle.animations;
-  row(8, 'Waiting screen, 5 s: frames, timers, animations', String(BUDGET.idleWork), `${idle.raf} frames, ${idle.timers} timers, ${idle.animations} animations`, idleWork <= BUDGET.idleWork);
+  const idleWork = idle.raf + idle.animations;
+  row(8, 'Waiting screen, 5 s: frames, timers, animations', `${BUDGET.idleWork} frames, ${BUDGET.idleTimers} timers, ${BUDGET.idleWork} animations`, `${idle.raf} frames, ${idle.timers} timers, ${idle.animations} animations`, idleWork <= BUDGET.idleWork && idle.timers <= BUDGET.idleTimers);
 
   // ---- row 7a: the phone unlocks (its connection was cut while asleep) ----
   const backs = [];
