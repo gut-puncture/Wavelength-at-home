@@ -66,6 +66,8 @@ export class Person {
       await sleep(12);
     }
   }
+  viewport() { return this.page.viewportSize(); }
+  async swipes(a, b) { await this.down(a.x, a.y); await this.slide(b.x, b.y); await this.up(); }
   // A point a thumb would land on: near the middle of the box, never the exact centre.
   aim(b) { return { x: b.x + b.width * (0.3 + this.rand() * 0.4), y: b.y + b.height * (0.3 + this.rand() * 0.4) }; }
 
@@ -98,7 +100,7 @@ export class Person {
   async holds(words, { giveUp = 4000, letGoAt = null } = {}) {
     const box = await this.finds(words);
     if (!box) return this.fault(`looked for "${label(words)}" to hold and it is not on the screen`);
-    const p = this.aim(box), clip = grow(box, 30, this.page.viewportSize());
+    const p = this.aim(box), clip = grow(box, 30, this.viewport());
     const before = await this.still(clip) || await this.sees(clip);
     const said = await this.reads(), t0 = now();
     await this.down(p.x, p.y);

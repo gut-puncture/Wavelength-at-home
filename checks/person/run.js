@@ -1,33 +1,36 @@
 // The person-like run: one person plays several seats of the real game, on phone browsers, by looking and touching.
-//   node checks/person/run.js            WebKit (Safari's engine) and Chrome, 3 seats, 4 rounds each
-//   --engine webkit|chrome   --seats 4   --rounds 6   --seed 7   --say (print what each seat reads)
+//   node checks/person/run.js            WebKit (Safari's engine), Chrome, and a real iPhone screen: 3 seats, 4 rounds each
+//   --engine webkit|chrome|ios   --device "iPhone 17e"   --seats 4   --rounds 6   --seed 7   --say (print what each seat reads)
 //   --style "palm on the edge" (every drag done one way, to repeat a fault)
 // It exits 1 if anything a person would call broken happened. Pictures of each fault go to checks/out/person/.
 //
 // The rules it keeps (docs/PROCESS.md): it knows a screen only by its words and its picture; it finds a control by
 // what it says or looks like; a touch that changes nothing is a fault the first time; touches are real sequences
 // in real time. It needs Playwright's WebKit once: npx playwright-core install webkit (about 320 MB).
-// What it cannot see: this WebKit is Safari's engine built for the Mac, not Safari on an iPhone. iPhone-only
-// behaviour (the long-press callout and magnifier, a touch the system takes away, Safari's bars) needs a real iPhone.
+// The webkit lane is Safari's engine built for the Mac, not Safari on an iPhone. The ios lane is the real thing:
+// Mobile Safari in the iOS Simulator (needs Xcode), with one seat on the iPhone and the others in WebKit beside it.
+// It is where the iPhone-only faults show: the Copy menu, a touch the system takes, Safari's bars, a tab thrown away.
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { webkit, chromium, devices } from 'playwright-core';
 import { Server, ROOT, rng } from '../lib.js';
 import { Person, sleep, grow } from './person.js';
+import { IPhone, startIPhone, haveXcode } from './iphone.js';
 import { biggestColouredShape, changed } from './eyes.js';
 
 const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i < 0 ? dflt : process.argv[i + 1]; };
 const SAY = process.argv.includes('--say');
-const ENGINES = arg('engine', 'webkit,chrome').split(','), SEATS = +arg('seats', 3), ROUNDS = +arg('rounds', 4), SEED = +arg('seed', 1);
+const ENGINES = arg('engine', haveXcode() ? 'webkit,chrome,ios' : 'webkit,chrome').split(','), SEATS = +arg('seats', 3), ROUNDS = +arg('rounds', 4), SEED = +arg('seed', 1);
 const OUT = path.join(ROOT, 'checks/out/person', arg('out', ''));
-const LOCK = /Hold to lock|Hold, don’t tap/; // the same button, which changes its words after a tap
+const LOCK = /Hold to lock|Hold, don.t tap/; // the same button, which changes its words after a tap
 const NAMES = ['Asha', 'Bala', 'Chitra', 'Dev', 'Esha', 'Farid'];
 // The phones people have: an iPhone on Safari's engine, an Android phone on Chrome.
 const PHONE = { webkit: devices['iPhone 13'], chrome: devices['Pixel 7'] };
+const IOS_STYLES = ['rest', 'palm on the edge', 'plain', 'off the edge', 'overshoot']; // the iPhone seat has few turns, so it takes these in order
 
 class Report {
   constructor() { this.faults = []; this.feels = new Map(); this.notes = new Map(); this.tried = new Map(); this.round = 0; }
-  fault(p, what) { this.faults.push({ engine: p.engine, seat: p.name, round: this.round, what }); console.log(`  FAULT  ${p.engine} round ${this.round} ${p.name}: ${what}`); return this.faults.length; }
+  fault(p, what) { this.same = what === this.last ? this.same + 1 : 1; this.last = what; this.faults.push({ engine: p.engine, seat: p.name, round: this.round, what }); console.log(`  FAULT  ${p.engine} round ${this.round} ${p.name}: ${what}`); return this.faults.length; }
   feel(p, what, ms) { const k = `${p.engine} | ${what}`; if (!this.feels.has(k)) this.feels.set(k, []); this.feels.get(k).push(ms); }
   note(key, text) { this.notes.set(key, text); }
   did(what) { this.tried.set(what, (this.tried.get(what) || 0) + 1); }
@@ -39,7 +42,7 @@ async function dialOf(p) {
   const b = biggestColouredShape(img);
   if (!b) return null;
   const cx = b.x + b.w / 2, base = b.y + b.h, r = Math.min(b.w / 2, b.h);
-  return { clip: grow({ x: b.x, y: b.y, width: b.w, height: b.h }, 10, p.page.viewportSize()), at: (v, far) => ({ x: cx - Math.cos(Math.PI * v) * r * far, y: base - Math.sin(Math.PI * v) * r * far }) };
+  return { clip: grow({ x: b.x, y: b.y, width: b.w, height: b.h }, 10, p.viewport()), at: (v, far) => ({ x: cx - Math.cos(Math.PI * v) * r * far, y: base - Math.sin(Math.PI * v) * r * far }) };
 }
 
 // Put a finger on the dial and slide it, the way a guesser does. Every touch must show a marker; the marker must follow.
@@ -47,6 +50,7 @@ async function dragsDial(p, report, style) {
   const dial = await dialOf(p);
   if (!dial) return p.fault('looked for the dial and could not see it');
   const r = p.rand, from = dial.at(0.08 + r() * 0.84, 0.45 + r() * 0.5), to = dial.at(0.08 + r() * 0.84, 0.45 + r() * 0.5);
+  if (p.engine === 'ios') { report.did('iPhone: ' + style); return p.dragsDial(dial, from, to, style); }
   if (style === 'palm on the edge') { const e = dial.at(0.02, 0.98); await p.rests(e.x, e.y); await sleep(400); }
   const before = await p.still(dial.clip) || await p.sees(dial.clip);
   report.did(style);
@@ -58,7 +62,7 @@ async function dragsDial(p, report, style) {
   if (style === 'rest') await sleep(900);              // a thumb resting before it moves: long-press territory
   const atDown = await p.sees(dial.clip);
   if (style === 'overshoot') { const past = dial.at(r(), 0.9); await p.slide(past.x, past.y); await sleep(150); }
-  if (style === 'off the edge') { await p.slide(p.page.viewportSize().width - 1, to.y); await sleep(100); }
+  if (style === 'off the edge') { await p.slide(p.viewport().width - 1, to.y); await sleep(100); }
   await p.slide(to.x, to.y);
   await sleep(120);
   const moved = changed(atDown, await p.sees(dial.clip));
@@ -74,7 +78,8 @@ async function dragsDial(p, report, style) {
 async function wanders(p) {
   const dial = await dialOf(p);
   if (!dial) return;
-  const vp = p.page.viewportSize(), start = { x: vp.width * (0.15 + p.rand() * 0.2), y: Math.min(vp.height - 20, dial.clip.y + dial.clip.height + 60 + p.rand() * 40) };
+  if (p.engine === 'ios') { p.report.did('iPhone: thumb pressed on the words, then wandering'); return p.wanders(dial); }
+  const vp = p.viewport(), start = { x: vp.width * (0.15 + p.rand() * 0.2), y: Math.min(vp.height - 20, dial.clip.y + dial.clip.height + 60 + p.rand() * 40) };
   p.report.did('thumb wandering over the words');
   await p.down(start.x, start.y);
   await sleep(600 + p.rand() * 300);
@@ -88,19 +93,22 @@ async function wanders(p) {
 async function play(engine, report) {
   const server = new Server(+arg('port', 4710) + ENGINES.indexOf(engine));
   await server.start({ fresh: true });
-  const browser = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
+  const browser = engine === 'chrome' ? await chromium.launch({ channel: 'chrome' }) : await webkit.launch();
   const rand = rng(SEED), people = [];
+  let phone = null, turn = 0, looks = 0;
   try {
-    for (const name of NAMES.slice(0, SEATS)) {
-      const context = await browser.newContext({ ...PHONE[engine] });
+    if (engine === 'ios') phone = await startIPhone(ROOT, arg('device', 'iPhone 17e'));
+    for (const [i, name] of NAMES.slice(0, SEATS).entries()) {
+      if (phone && i === 1) { const p = new IPhone({ name, rand, report, outDir: OUT }); await p.opens(server.url); people.push(p); continue; }
+      const context = await browser.newContext({ ...(PHONE[engine] || PHONE.webkit) });
       const page = await context.newPage();
-      const p = new Person({ name, engine, context, page, rand, report, outDir: OUT });
+      const p = new Person({ name, engine: engine === 'chrome' ? 'chrome' : 'webkit', context, page, rand, report, outDir: OUT });
       if (engine === 'chrome') p.cdp = await context.newCDPSession(page);
       page.on('pageerror', (e) => report.fault(p, `the page broke: ${e.message}`));
       await page.goto(server.url);
       people.push(p);
     }
-    const styles = arg('style') ? [arg('style')] : ['plain', 'overshoot', 'rest', 'off the edge', ...(engine === 'chrome' ? ['palm on the edge'] : [])];
+    const styles = arg('style') ? [arg('style')] : ['plain', 'overshoot', 'rest', 'off the edge', 'palm on the edge'];
     const did = new Map(); // seat -> what it has done this round
     let rounds = 0, idle = 0, impatient = true;
     report.round = 1;
@@ -110,17 +118,28 @@ async function play(engine, report) {
         const t = await p.reads(), mine = did.get(p) || {};
         if (p.finger && !/Drag|Keep holding|locking the guess/.test(t)) { await sleep(300); await p.up(); await p.accidents('keeping a finger on the dial through the lock'); }
         if (SAY) console.log(`    ${p.name} reads: ${t.slice(0, 230)}`);
+        if (SAY && p.engine === 'ios') await p.keeps(`ios-${++looks}`);
         const think = () => sleep(450 + rand() * 500); // nobody taps the instant a screen appears
         if (/Type your name/.test(t)) { await p.types(/name/i, p.name); await p.taps('Join'); acted = true; }
         else if (/Tap Start/.test(t)) { if (people.every((q) => t.includes(q.name))) { await think(); await p.taps('Start'); acted = true; } }
         else if (/Say one clue out loud/.test(t)) { did.clear(); await think(); await p.taps("said my clue"); acted = true; }
         else if (/Drag on the dial|Drag your marker/.test(t)) {
           if (!mine.drags) {
-            if (rand() < 0.5) await wanders(p);
+            const ios = p.engine === 'ios';
+            if (ios) { // the things only a real phone does, once each, on the turn before the drag they must not break
+              const dial = await dialOf(p);
+              if (dial && report.round >= 3 && !p.done.has('home')) { p.done.add('home'); report.did('iPhone: home screen and back with a finger on the dial'); await p.leavesAndReturns(dial); }
+              else if (report.round >= 4 && !p.done.has('tab')) { p.done.add('tab'); report.did('iPhone: Safari throws the tab away'); await p.losesTab(); }
+              else if (!p.done.has('press')) { p.done.add('press'); report.did('iPhone: thumb pressed on a word'); await p.pressesWords(/Drag on the dial|Drag your marker/); }
+            }
+            if (ios ? turn === 0 : rand() < 0.5) await wanders(p);
             const guessers = people.filter((q) => /Drag on the dial|Drag your marker/.test(q.lastRead || '')).length;
-            const style = guessers >= 2 && !people.some((q) => q.finger) && rand() < 0.3 ? 'finger stays down' : styles[Math.floor(rand() * styles.length)];
+            const can = p.engine === 'chrome' ? styles : styles.filter((s) => s !== 'palm on the edge'); // WebKit here has one pointer only
+            const style = ios ? IOS_STYLES[turn++ % IOS_STYLES.length]
+              : guessers >= 2 && !people.some((q) => q.finger) && rand() < 0.3 ? 'finger stays down' : (can[Math.floor(rand() * can.length)] || 'plain');
             await dragsDial(p, report, style);
-            if (!p.finger && rand() < 0.5) { await sleep(300); await dragsDial(p, report, 'second thoughts'); }
+            if (ios) { await sleep(300); await dragsDial(p, report, IOS_STYLES[turn++ % IOS_STYLES.length]); }
+            else if (!p.finger && rand() < 0.5) { await sleep(300); await dragsDial(p, report, 'second thoughts'); }
             did.set(p, { drags: 1 }); acted = true;
           } else if (!p.finger && people.every((q) => q === p || !/Drag on the dial/.test(q.lastRead || ''))) {
             await think();
@@ -144,22 +163,25 @@ async function play(engine, report) {
         else if (/Play again/.test(t)) { rounds = ROUNDS; break; }
         else if (!p.finger && /Waiting|Poker face|is guessing/.test(t) && t !== p.lastRead && rand() < 0.5) { // bored: fiddles with the dial while waiting
           const dial = await dialOf(p);
-          if (dial) { report.did('fiddling with the dial while waiting'); const a = dial.at(rand(), 0.7), b = dial.at(rand(), 0.7); await p.down(a.x, a.y); await p.slide(b.x, b.y); await p.up(); await p.accidents('fiddling with the dial while waiting'); }
+          if (dial) { report.did('fiddling with the dial while waiting'); await p.swipes(dial.at(rand(), 0.7), dial.at(rand(), 0.7)); await p.accidents('fiddling with the dial while waiting'); }
         }
         p.lastRead = await p.reads();
         if (acted) await sizes(p, report);
       }
+      if (report.same >= 3) { console.log('  The same fault three times running: this game cannot go on, so this lane stops here.'); report.same = 0; break; }
       idle = acted ? 0 : idle + 1;
       if (idle > 40) { await people[0].fault(`nobody has anything to do. ${people.map((q) => `${q.name} reads: "${(q.lastRead || '').slice(0, 120)}"`).join(' | ')}`); break; }
       if (!acted) await sleep(250);
     }
   } finally {
+    if (phone) await phone.stop();
     await browser.close(); await server.stop(); server.cleanup();
   }
 }
 
 // Room for a thumb: Apple and Google both ask for controls about 44 to 48 px across, with a gap between neighbours.
 async function sizes(p, report) {
+  if (!p.page) return; // on the iPhone the person judges room by eye; the other lanes measure it
   const seen = [];
   for (const el of await p.page.getByRole('button').all()) {
     if (!(await el.isVisible())) continue;

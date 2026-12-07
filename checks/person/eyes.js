@@ -54,3 +54,11 @@ export function biggestColouredShape(img) {
   for (let y = best.y0; y < best.y1; y++) for (let x = 0; x < img.w; x++) if (strong((y * img.w + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
   return { x: x0, y: best.y0, w: x1 - x0 + 1, h: best.y1 - best.y0 };
 }
+
+// The part of a picture inside a box.
+export function crop(img, c) {
+  const x0 = Math.max(0, Math.round(c.x)), y0 = Math.max(0, Math.round(c.y)), w = Math.min(img.w - x0, Math.round(c.width)), h = Math.min(img.h - y0, Math.round(c.height));
+  const px = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) img.px.copy(px, y * w * 4, ((y0 + y) * img.w + x0) * 4, ((y0 + y) * img.w + x0 + w) * 4);
+  return { w, h, px };
+}
