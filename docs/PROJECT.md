@@ -208,8 +208,11 @@ Any phone: press and hold "Hold to end game" for 3 seconds. Every other phone sh
 | The tree | "We're winning" without reading a number | Every point is a blossom on the tree; by the end it is in flower |
 | The line | A laugh on the tenth round | One quiet line under the points, with real names, taken in turn so it does not come round again soon. The laptop sends two facts for it with the result: how many rounds tonight scored the same, and how many 4s this clue giver has had |
 | The shared dial | "Why is Rohan all the way over there?" | Your marker is under your finger instantly; everyone else's move live |
-| Joining | "That was it?" | Scan, name, in. Your name appears on the big screen |
-| Again | Nobody asks "how do we restart" | One tap, same teams |
+| Joining | "That was it?" | Scan, name, in. The tree on the join screen already carries a blossom for each friend who is in; your name slides into the lobby on every phone and the big screen |
+| Your turn | "Only I know" | The flower opens for the clue giver alone, and again on a swapped card |
+| The bet | A side taken, out loud | The picked side presses in and the other half of the dial goes dark |
+| The end | "Look at that" | The whole tree comes into flower, one flower after another, in under a second |
+| Again | Nobody asks "how do we restart" | One tap, same teams, and the first card is dealt in |
 
 Everything else is quiet and instant. The skeleton has the mechanics of each moment; the look phase gives them their form.
 

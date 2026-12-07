@@ -347,4 +347,16 @@ section[data-s] { display: contents; }
 .screen .actions, #app.screen .foot { display: none; }
 .screen .sound { display: block; position: fixed; right: 4vw; bottom: 3vh; font-size: 3.6vh; min-height: max(48px, 6.4vh); text-decoration-thickness: 0.3vh; text-underline-offset: 0.8vh; color: var(--dusk); }
 
+/* small arrivals: a person in the lobby, a new card, the bet's dark side, the picked side, the end */
+.who.new .pd { animation: pop 0.36s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
+.who.new .nm { animation: arrive 0.3s ease-out backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateX(-8px); } }
+.ends.deal .end { animation: deal 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; } .ends.deal .end.r { animation-delay: 0.05s; }
+@keyframes deal { from { opacity: 0; transform: translateY(8px); } }
+.lock .tint.in { animation: show 0.16s backwards; }
+.pick.on { animation: press 0.26s cubic-bezier(0.3, 1.7, 0.5, 1) backwards; }
+@keyframes press { from { transform: scale(0.92); } }
+.tree .target.open .band { transform-box: view-box; animation-delay: var(--d, 0ms); }
+.over h2, .over p { animation: deal 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; } .over p { animation-delay: 0.12s; }
+@media (prefers-reduced-motion: reduce) { .who.new .pd, .who.new .nm, .ends.deal .end, .lock .tint.in, .pick.on, .over h2, .over p { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .target.open .band, .target.open .exact, .won, .bet, .nudge, .bl.new, .num.bump, .dial.thunk .hub { animation: none; } .dial svg.frond { transition: none; } }

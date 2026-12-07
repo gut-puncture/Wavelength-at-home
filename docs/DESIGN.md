@@ -50,8 +50,12 @@ Files: `client/look/gulmohar/` (`look.js`, `look.css`, `sound.js`, two fonts). D
 | Hold buttons | a tap under 0.5 s shakes the button and reads "Hold, don't tap" for 1.8 s |
 | Round result | under the dial: points, team, and under the team one quiet line about the round in dusk 16 px (`reaction()` in `client/core/status.js`: 16 lines for each score, taken in turn through the night, plus rare ones); the bet below. Hidden on phones under 360 wide when there is a bet line |
 | In the hand | a tick for each frond the finger crosses, a short buzz at the lock, a double one at the reveal. Android vibrates; an iPhone (iOS 18 and later) ticks through a hidden switch |
-| Join | the tree with one flower |
-| Game over | the tree in full flower, winner, score, mind reader |
+| Join | the tree with one flower, and one blossom for each person already in; a blossom pops in as someone joins while you type |
+| Lobby | a name that has just arrived slides in from the left over 0.3 s; nothing else moves |
+| Clue giver | the flower opens (the reveal's 0.3 s burst, no petals, no sound) when the target arrives and again after a swap; new card ends rise 8 px into place over 0.28 s, the right end 0.05 s behind. After a swap the link's place reads "Swapped" |
+| Bet | the picked side presses in (0.26 s) and the other half of the dial darkens over 0.16 s |
+| Taps | every button that does something gives one 10 ms tick in the hand |
+| Game over | the tree in full flower, winner, score, mind reader. The five flowers open one after another, 70 ms apart, the middle one first; the headline and the lines under it rise in; a three-beat buzz in the hand. A phone that arrives late or refreshes sees it already open |
 | Sound | plucked strings on the big screen, after one click (bottom right). The hold is silent; the lock is one string sliding up for a third of a second and a soft knock; the reveal is one quick note a point as the flower finishes opening |
 
 ## Layout

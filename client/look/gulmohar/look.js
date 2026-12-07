@@ -80,7 +80,7 @@ const TEMPLATE = `
 
 <div class="foot">
   <button class="link" data-do="swap_card">Swap card</button>
-  <span class="once" data-swapped hidden>One swap per turn</span>
+  <span class="once" data-swapped hidden>Swapped</span>
   <button class="link quiet" data-end hidden><span>Hold to end game</span><i class="fill"></i></button>
   <button class="link" data-do="skip_me">Skip my turn</button>
 </div>
@@ -367,7 +367,7 @@ export function mount(root, app) {
   }
   // A phone taller than the dial needs: the spare height goes first into larger words, then into even gaps
   // between the groups, so no empty band is left above the dial.
-  let spreadKey = '';
+  let spreadKey = '', shownTarget;
   function spread(force) {
     if (screen || !el.dial.clientHeight) return;
     const n = guessers(), w = el.dial.clientWidth, plateH = el.probe.offsetHeight;
@@ -408,8 +408,10 @@ export function mount(root, app) {
     underKey = key;
     const g = G;
     let s = ground(g, screen ? M.inset : 0);
-    if (target !== undefined) s += flower(g, target, M.clear - M.dot - 3, bloom);
-    bloom = false; targetShown = target !== undefined;
+    // the clue giver's own flower opens as the turn, or a swapped card, arrives; a resize just redraws it
+    const arrives = target !== undefined && target !== shownTarget && !!prev && view.phase === 'clue' && !calm.matches;
+    if (target !== undefined) s += flower(g, target, M.clear - M.dot - 3, bloom || arrives);
+    bloom = false; targetShown = target !== undefined; shownTarget = target;
     el.under.innerHTML = s;
   }
 
@@ -636,7 +638,11 @@ export function mount(root, app) {
       p.classList.toggle('on', on);
     }
     // the bet: the side they did not pick goes dark
-    el.betFill.setAttribute('d', bet && n !== null && view.phase === 'bet' ? wedge(g, bet === 'left' ? n : 0, bet === 'left' ? DIAL_MAX : n, 0, g.r + 2) : '');
+    const dark = bet && n !== null && view.phase === 'bet' ? wedge(g, bet === 'left' ? n : 0, bet === 'left' ? DIAL_MAX : n, 0, g.r + 2) : '';
+    if (el.betFill.getAttribute('d') !== dark) { // the side not picked goes dark, quickly but not at a cut
+      el.betFill.setAttribute('d', dark);
+      if (dark) { el.betFill.classList.remove('in'); void el.betFill.getBoundingClientRect(); el.betFill.classList.add('in'); }
+    }
     holdKey = hold ? hold.startAt : 0;
     el.dial.classList.toggle('locked', r.guess !== null);
   }
@@ -646,7 +652,7 @@ export function mount(root, app) {
     const b = e.target.closest('[data-do]');
     if (!b || b.disabled) return;
     const args = b.dataset.id ? { id: b.dataset.id } : b.dataset.side ? { side: b.dataset.side } : undefined;
-    app.tap(b.dataset.do, args);
+    if (app.tap(b.dataset.do, args) !== false) buzz(10); // every button answers in the hand
   });
   // A hold let go within half a second was a tap: the button says so at once, and shakes its head.
   let downAt = 0;
@@ -679,7 +685,7 @@ export function mount(root, app) {
   });
 
   // ----- sound (big screen, after one click) and vibration (phones) -----
-  let sound = null, prev = null, ring = null, party = false;
+  let sound = null, prev = null, ring = null, party = false, rosterIds = null;
   const soundBtn = $('[data-sound]');
   soundBtn.addEventListener('click', async () => {
     const { createSound } = await import('./sound.js');
@@ -729,8 +735,10 @@ export function mount(root, app) {
     const key = JSON.stringify([view.players, view.teams, teams, noSeat, me]);
     if (key === rosterKey) return;
     rosterKey = key;
+    const here = new Set(view.players.map((p) => p.id));
+    queueMicrotask(() => { rosterIds = here; }); // whoever is not in this set next time has just arrived
     const person = (p) => {
-      const cls = (p.id === me ? ' me' : '') + (p.online ? '' : ' away');
+      const cls = (p.id === me ? ' me' : '') + (p.online ? '' : ' away') + (rosterIds && !rosterIds.has(p.id) ? ' new' : '');
       const label = `<i class="pd"></i><span class="nm">${esc(p.name)}</span>${p.online ? '' : '<em>away</em>'}`;
       if (noSeat) return `<li class="who${cls}">${label}</li>`;
       const main = teams ? `<button class="who${cls}" data-do="move_player" data-id="${p.id}" data-keep>${label}</button>` : `<span class="who${cls}">${label}</span>`;
@@ -795,15 +803,26 @@ export function mount(root, app) {
     if (o.early) h += '<p class="minor">Ended early.</p>';
     return h;
   }
-  let treeKey = '';
+  // The tree away from the dial. Joining: one small blossom for everyone already in, so you see the room fill.
+  // The end: the whole tree in flower, opening one flower after another when the game has just ended.
+  let treeKey = '', treeN = -1, treeFull = null;
   function drawTree() {
-    const t = $('[data-tree]'), w = t.clientWidth, h = t.clientHeight;
-    const full = root.dataset.show === 'over'; // the game is over: the whole tree is in flower
-    if (!w || !h || treeKey === w + '/' + h + full) return;
-    treeKey = w + '/' + h + full;
+    const t = $('[data-tree]'), w = t.clientWidth, h = t.clientHeight, view = app.view;
+    const full = root.dataset.show === 'over', n = full || !view ? 0 : view.players.length;
+    if (!w || !h || treeKey === [w, h, full, n].join('/')) return;
+    const sameSize = treeKey.startsWith(w + '/' + h + '/');
+    treeKey = [w, h, full, n].join('/');
     const r = Math.max(40, Math.min(w / 2 - 14, h - 16)), g = { cx: w / 2, cy: h - 2, r };
     t.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    t.innerHTML = ground(g) + crown(g) + (full ? [90, 295, 500, 705, 910] : [655]).map((v) => flower(g, v, 8, false)).join('');
+    t.style.setProperty('--cx', f1(g.cx) + 'px'); t.style.setProperty('--cy', f1(g.cy) + 'px');
+    const opens = full && treeFull === false && !calm.matches;
+    let s = ground(g) + crown(g) + (full ? [500, 295, 705, 90, 910] : [655]).map((v, i) => `<g style="--d:${i * 70}ms">${flower(g, v, 8, opens)}</g>`).join('');
+    for (let k = 0; k < Math.min(n, 12); k++) { // who is here: around the crown, away from the one flower
+      const p = pointAt([150, 450, 300, 50, 500, 250, 400, 100, 350, 200, 850, 950][k], g, g.r * rhoOf(RINGS[k % 4]));
+      s += blossom(p.x, p.y, Math.max(4.5, g.r * 0.04), sameSize && treeN >= 0 && k >= treeN ? 'new' : '', 0);
+    }
+    t.innerHTML = s;
+    treeN = n; treeFull = full;
   }
   new ResizeObserver(drawTree).observe($('[data-tree]'));
 
@@ -865,8 +884,10 @@ export function mount(root, app) {
 
     if (which === 'play') {
       const L = r.card.left, R = r.card.right, len = Math.max(L.length, R.length);
+      const ends = $('.ends'), dealt = !!prev && ($('[data-card-left]').textContent !== L || $('[data-card-right]').textContent !== R);
       setText($('[data-card-left]'), L);
       setText($('[data-card-right]'), R);
+      if (dealt && !calm.matches) { ends.classList.remove('deal'); void ends.offsetWidth; ends.classList.add('deal'); } // a new card arrives; it does not just change
       $('.ends').dataset.len = len <= 11 ? 's' : len <= 26 ? 'm' : 'l';
       setCap();
       fitEnds(); spread(); fitNow();
@@ -899,7 +920,7 @@ export function mount(root, app) {
 
     setText(el.end.querySelector('span'), el.end.classList.contains('nudge') ? 'Hold, don’t tap' : 'Hold to end game');
     setText($('[data-do="to_lobby"]'), teams ? 'Change teams' : 'Back to the lobby');
-    if (which === 'over') { const h = overHTML(view); if (h !== overKey) { overKey = h; $('[data-over]').innerHTML = h; } }
+    if (which === 'over') { const h = overHTML(view); if (h !== overKey) { overKey = h; $('[data-over]').innerHTML = h; } if (prev && prev.phase !== 'over') buzz([40, 50, 40, 50, 120], 3); }
     if (which === 'join' || which === 'over') drawTree();
 
     el.endhold.hidden = !view.endHold;

@@ -22,19 +22,23 @@ Budget change by the lead: a waiting screen may run one tiny check of its line a
 
 Both bundles are built. Friends' markers now move on almost every frame, and a phone that comes back no longer shows the full-screen cover for a short break; the before, now and target numbers are in `docs/PERF_BUNDLES.md`. Still short of target: on busy Wi-Fi a friend's marker strays from the finger's path as much as before, and a full reload takes 150 to 310 ms.
 
-## Delight, on the key screen only (2026-12-07)
+## Delight, on every screen (2026-12-07)
 
-Built for guessing and the reveal, on phones and the big screen; waiting for Shailesh's yes before it spreads to the lobby, the join screen and the end.
-- The dial also follows the newest finger now, so a thumb or palm resting on it never blocks the other hand (found by the person-like run).
-- Fronds lean away from a moving marker; a ring opens round your own marker; a tick in the hand for each frond crossed.
-- The tree keeps the score in blossoms.
-- The reveal is one burst, about 0.65 s from lock to result. Petals fall after a 4, leaves after a miss, and the whole tree flowers for a second on a dead-centre hit.
-- One quiet line under the points, with real names.
-- Sound: the drumroll is gone; the lock is one short rising note.
+Shailesh liked the guess and the reveal, so the same hand now runs through the rest. Each is under a third of a second, plays once, and leaves waiting screens still.
+- Guess and reveal, as before: fronds lean from a moving marker, the newest finger leads, blossoms keep the score, one burst at the reveal, one quiet line with real names.
+- Join: the tree carries a blossom for each person already in.
+- Lobby: an arriving name slides in. This stands in for "buds with names"; the lobby has no tree, because the roster and the QR code need the room.
+- Clue giver: the flower opens when the target arrives and after a swap; new card ends are dealt in.
+- Bet: the picked side presses in, the other half darkens.
+- End: the five flowers open one after another (0.6 s in all), with a three-beat buzz. Play again deals the first card in.
+- Two and three players: the same, with one blossom a point.
+- Every working button ticks in the hand.
 
-Only his phone can judge: whether the iPhone ticks at all (it needs iOS 18 or later), and how the lean, the burst and the lines feel. The lobby buds are not built yet.
+Only his phone can judge: whether the iPhone ticks at all (iOS 18 or later), and how it all feels after an hour.
 
-Checked: quick robot run, quick speed table (all rows within budget; touch to marker drawn 5.8 ms against 16), person-like run on both engines with no faults.
+Checked on this code: every screen walked at phone size for 4 and for 3 players, to the end and through Play again; quick robot run passed; person-like run on both engines, no faults in 138 s; quick speed table all within budget (touch to marker drawn 5.1 ms against 16; waiting screen 0 frames, 0 animations); friends' markers check, guards held (0 frames over 33 ms, 0 frames after fingers lift).
+
+Not committed: `git` on this laptop stopped mid-session, asking for the Xcode licence to be accepted (`sudo xcodebuild -license`). The changes are in `client/look/gulmohar/look.js`, `look.css` and the three documents.
 
 ## Where it stands
 
