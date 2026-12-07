@@ -333,9 +333,9 @@ try {
     await sleep(1500);
     await pn(watcher, () => { const P = window.__pn; P.raf = 0; P.timers = 0; P.counting = true; });
     await sleep(3000);
-    const idle = await pn(watcher, () => { const P = window.__pn; P.counting = false; return P.raf + P.timers + document.getAnimations().filter((a) => a.playState === 'running').length; });
+    const idle = await pn(watcher, () => { const P = window.__pn; P.counting = false; return { drawn: P.raf + document.getAnimations().filter((a) => a.playState === 'running').length, timers: P.timers }; });
     results.settle = idle;
-    say('A  busy home Wi-Fi', 'guard: work on the watching phone 1.5 s after the fingers lift, over 3 s', String(idle), 'frames asked for, timers started, animations running');
+    say('A  busy home Wi-Fi', 'guard: work on the watching phone 1.5 s after the fingers lift, over 3 s', `${idle.drawn} frames and animations, ${idle.timers} timers`, 'must be 0 frames and animations; at most 1 timer, the check of the line every 4 s');
   }
 
   // ---------- the reveal on busy Wi-Fi ----------
