@@ -43,7 +43,7 @@ export function attachDrag(el, { geometry, enabled, onValue, onEnd }) {
   let lead = null;
   // The dial's place on the glass is read at every touch event, so even if the page shifts
   // mid-drag the marker stays under the finger.
-  const at = (e) => onValue(valueAt(e.clientX, e.clientY, geometry()));
+  const at = (e) => onValue(valueAt(e.clientX, e.clientY, geometry()), e.timeStamp); // with the moment the finger was there
   const stop = () => { down.clear(); if (lead === null) return; lead = null; if (onEnd) onEnd(); };
   el.addEventListener('pointerdown', (e) => {
     if (!enabled() || (e.pointerType === 'mouse' && e.button !== 0)) return;

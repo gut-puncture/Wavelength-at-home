@@ -312,6 +312,7 @@ try {
       const frames = await pn(watcher, () => window.__pn.stop());
       const inputs = await Promise.all(guessers.map((g) => pn(g, () => { window.__pn.watch = false; return window.__pn.input; })));
       const c = ids.map((id, i) => compare(frames, inputs[i], id));
+      if (process.env.PN_DUMP) writeFileSync(path.join(OUT, `perf-net-dump-${profile === CLEAN ? 'clean' : 'busy'}.json`), JSON.stringify({ ids, frames, inputs })); // for looking at one run by hand
       const errs = c.flatMap((x) => x.errs), moving = c.reduce((a, x) => a + x.moving, 0), frozen = c.reduce((a, x) => a + x.frozen, 0);
       const jumps = c.reduce((a, x) => a + x.jumps, 0) / c.reduce((a, x) => a + x.secs, 0), lag = Math.max(...c.map((x) => x.lag));
       const dts = frames.slice(1).map((f, i) => f.t - frames[i].t), long = dts.filter((d) => d > 33).length;

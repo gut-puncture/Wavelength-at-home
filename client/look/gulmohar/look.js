@@ -1,7 +1,8 @@
 // The gulmohar look. Draws app.view; holds no game rules. Hooks: docs/PROJECT.md.
 import { attachDrag, attachHold, pointAt } from '/core/dial.js';
 import { describe, goalLine, ratingFor, reaction, JOIN_ERRORS } from '/core/status.js';
-import { BANDS, DIAL_MAX, DEAD_CENTRE } from '/shared/config.js';
+import { BANDS, DIAL_MAX, DEAD_CENTRE, MOVE_CLOCK_MOD } from '/shared/config.js';
+import { needle } from '/shared/rules.js';
 
 const ARROW_L = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7M7 12h13"/></svg>';
 const ARROW_R = '<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7M17 12H4"/></svg>';
@@ -168,6 +169,9 @@ export function mount(root, app) {
   let W = 0, H = 0, M = null, G = null, sizeKey = '', rosterKey = '', underKey = '', lockKey = '', holdKey = 0, bloom = false, targetShown = false, capKey = '', overKey = '', endsKey = '', barKey = '', capN = -1;
   let opening = null, openTimer = 0, last = null; // while the flower opens, the score from before the round stays on show
   const markerEls = new Map(); // player id -> { dot, plate, stem, w, seat }
+  const motion = new Map();    // player id -> where a friend's marker is drawn while it glides (app.markers stays the truth)
+  let glideFrame = 0;
+  const drawnValue = (id, value) => motion.get(id)?.drawn ?? value;
   let more = null;             // the "+N" plate, made when first needed
 
   // ----- the dial's size on this screen -----
@@ -211,14 +215,14 @@ export function mount(root, app) {
   const mine = () => { const m = markerEls.get(app.me()); return m ? m.dot : null; };
   attachDrag(el.dial, {
     geometry: app.geometry, enabled: canDrag,
-    onValue: (v) => {
-      app.moveMarker(v);
+    onValue: (v, at) => {
+      app.moveMarker(v, at);
       if (!dragging) { dragging = true; const d = mine(); if (d) d.classList.add('held'); lean(); }
       // one tick for each frond the finger crosses
       const idx = Math.round(v / FROND_STEP), t = performance.now();
       if (idx !== tickIdx) { tickIdx = idx; if (t - tickAt > 28) { tickAt = t; buzz(8); } }
     },
-    onEnd: () => { dragging = false; tickIdx = -1; const d = mine(); if (d) d.classList.remove('held'); lean(); },
+    onEnd: () => { app.endMarker(); dragging = false; tickIdx = -1; const d = mine(); if (d) d.classList.remove('held'); lean(); },
   });
 
   // ----- the crown: 21 fronds, each its own small picture, so one can lean without the rest being drawn again -----
@@ -257,8 +261,11 @@ export function mount(root, app) {
     const live = [];
     if (app.view && app.view.phase === 'guess') {
       const me = app.me();
-      for (const [id, v] of app.markers) if ((id === me && dragging) || (seen.has(id) && seen.get(id) !== v)) live.push(v);
-      seen.clear(); for (const [id, v] of app.markers) seen.set(id, v);
+      for (const [id, value] of app.markers) {
+        const v = drawnValue(id, value);
+        if ((id === me && dragging) || (seen.has(id) && seen.get(id) !== v)) live.push(v);
+        seen.set(id, v);
+      }
     } else seen.clear();
     for (let i = 1; i < 20; i++) {
       const f = fronds[i], fv = i * FROND_STEP;
@@ -268,7 +275,7 @@ export function mount(root, app) {
       if (off !== f.off) { f.off = off; f.el.style.transform = `rotate(${f1(f.a + off)}deg)`; }
     }
     clearTimeout(leanTimer);
-    if (live.length) leanTimer = setTimeout(lean, 240); // nothing moved for a moment: they stand back (a held finger keeps its own parted)
+    if (live.length && !glideFrame) leanTimer = setTimeout(lean, 240); // nothing moved for a moment: they stand back (a held finger keeps its own parted)
   }
   // The tree keeps the score: every point is a blossom. Two teams: the left half is the left team's, the right half
   // the right team's, two blossoms a point. One team: the whole crown, one a point.
@@ -487,7 +494,7 @@ export function mount(root, app) {
       m.plate.classList.toggle('closest', id === closest);
       const label = m.name + (id === closest && app.markers.size > 1 ? ' · closest' : '');
       if (m.plate.textContent !== label) { m.plate.textContent = label; m.w = m.plate.offsetWidth; }
-      list.push({ id, v, w: m.w, seat: m.seat, dot: id === me ? M.mine : M.dot, el: m.dot });
+      list.push({ id, v: drawnValue(id, v), w: m.w, seat: m.seat, dot: id === me ? M.mine : M.dot, el: m.dot });
     }
     // markers on one spot stand in a row towards the centre, so each one stays countable; mine keeps the edge
     const stood = [], maxK = Math.min(4, Math.floor((g.r * 0.55) / (2.3 * M.dot)));
@@ -495,8 +502,9 @@ export function mount(root, app) {
       for (let k = 0; ; k++) {
         const p = pointAt(it.v, g, g.r - k * 2.3 * M.dot);
         if (k < maxK && stood.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 2.2 * M.dot)) continue;
+        markerEls.get(it.id).value = it.v;
         stood.push(p); it.x = it.px = p.x; it.y = it.py = p.y;
-        it.el.style.transform = `translate(${f1(p.x)}px,${f1(p.y)}px)`;
+        it.el.style.transform = `translate(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px)`;
         break;
       }
     }
@@ -535,10 +543,75 @@ export function mount(root, app) {
       more.style.transform = `translate(${f1(L)}px,${f1(top.T)}px)`;
     } else if (more) more.hidden = true;
 
-    const n = view.round.guess !== null ? view.round.guess : app.needle();
+    // the needle rests among the markers as they are drawn
+    const n = view.round.guess ?? needle(Array.from(app.markers, ([id, v]) => drawnValue(id, v)));
     el.needle.hidden = n === null;
     if (n !== null) el.needle.style.transform = `translateX(-50%) rotate(${((n / DIAL_MAX - 0.5) * 180).toFixed(2)}deg)`;
     drawLock(n);
+  }
+
+  // ----- a friend's marker between messages -----
+  // Each message says where a finger was, when (by that phone's clock) and how fast it was going. The marker
+  // is drawn where the finger was a fixed moment ago: the shortest trip any message has made lately, plus half
+  // of how much longer trips usually take (25 ms at most), so almost no delay is added. A message that took
+  // longer leaves a gap, and the marker carries on through it at the finger's own speed. Whatever it got wrong
+  // is eased out when the next message lands, never jumped. The numbers were set with checks/perf-net.js.
+  const CARRY = 30, CARRY_MAX = 80, EASE = 30; // ms carried at full speed; the most ever carried; how fast a miss is eased out
+  const shownAge = (m, now) => now - m.low - m.wait - m.sent; // how far past this message the shown moment is
+  function placeAt(m, now) {
+    const dt = Math.max(-60, shownAge(m, now));
+    const t = dt <= CARRY ? dt : CARRY + (CARRY_MAX - CARRY) * (1 - Math.exp(-(dt - CARRY) / (CARRY_MAX - CARRY)));
+    const quiet = Math.max(0, Math.min(1, (dt - 250) / 250)); // no word for a quarter second: drift back to the last real place
+    const travel = (m.speed + 0.5 * m.accel * t) * t * (1 - quiet * quiet * (3 - 2 * quiet));
+    return Math.max(0, Math.min(DIAL_MAX, m.value + travel));
+  }
+  function receiveMarkers(samples) {
+    if (!samples) { drawMarkers(); lean(); return; } // my own marker: drawn inside the touch itself
+    if (calm.matches || document.hidden || app.view?.phase !== 'guess' || root.dataset.show !== 'play') { stopGlide(); drawMarkers(); lean(); return; }
+    const now = performance.now();
+    for (const { id, value, stamp, speed } of samples) {
+      const prev = motion.get(id), fresh = !prev || now - prev.arrival > 600;
+      const sent = fresh ? now : prev.sent + (stamp - prev.stamp + MOVE_CLOCK_MOD) % MOVE_CLOCK_MOD;
+      const gap = fresh ? 0 : sent - prev.sent, n = fresh ? 0 : prev.n + 1;
+      const low = fresh ? 0 : Math.min(now - sent, prev.low + (now - prev.arrival) * 0.002); // the shortest trip, forgotten slowly
+      const late = fresh ? 0 : prev.late + (now - sent - low - prev.late) * Math.max(0.01, 1 / n); // how much longer a trip usually takes
+      const m = {
+        value, stamp, speed, sent, arrival: now, low, late, n, wait: Math.min(25, late / 2),
+        accel: gap >= 10 && gap <= 120 ? Math.max(-0.04, Math.min(0.04, (speed - prev.speed) / gap)) : 0,
+        drawn: prev ? prev.drawn : markerEls.get(id)?.value ?? value, frameAt: prev && glideFrame ? prev.frameAt : now, miss: 0,
+      };
+      if (speed === 0 && Math.abs(value - m.drawn) > 30) m.drawn = value; // a tap somewhere else: the finger jumped, so the marker does
+      m.miss = m.drawn - placeAt(m, now);
+      motion.set(id, m);
+    }
+    if (markerEls.size !== app.markers.size) drawMarkers();
+    if (!glideFrame) glideFrame = requestAnimationFrame(glide);
+  }
+
+  function glide() {
+    const now = performance.now();
+    let active = false;
+    for (const [id, m] of motion) {
+      const dt = Math.max(1, Math.min(34, now - m.frameAt)), since = now - m.arrival;
+      m.frameAt = now;
+      const place = placeAt(m, now), age = shownAge(m, now), settled = m.speed === 0 || age > 500;
+      let target = place + m.miss * Math.exp(-since / EASE);
+      if (settled && Math.abs(target - m.value) < 0.3) target = m.value; // at rest it stands exactly on its true place
+      // no leaps: one frame moves at most one and a half times what the finger does, and a little
+      const step = target - m.drawn;
+      const most = 1.5 * Math.abs(m.speed + m.accel * Math.min(CARRY, Math.max(0, age))) * dt + 5 + Math.abs(step) / 5; // a wide gap still closes in a few frames
+      m.drawn = Math.abs(step) <= most ? target : m.drawn + Math.sign(step) * most;
+      active ||= m.drawn !== m.value || !settled;
+    }
+    glideFrame = active ? requestAnimationFrame(glide) : 0;
+    drawMarkers(); // dots, names and their lines together, so the picture is whole in every frame
+    lean();
+  }
+
+  function stopGlide() {
+    cancelAnimationFrame(glideFrame);
+    glideFrame = 0;
+    motion.clear();
   }
 
   // The lock closes in on the needle from both ends of the dial, on every screen at once.
@@ -856,8 +929,19 @@ export function mount(root, app) {
     setText($('[data-brand]'), app.info.name);
   }
 
-  app.on('view', render);
-  app.on('markers', () => { drawMarkers(); lean(); });
+  app.on('view', () => {
+    if (app.view.phase !== 'guess' || app.view.round?.seq !== glideRound) stopGlide();
+    else for (const [id, m] of motion) if (m.value !== app.markers.get(id)) motion.delete(id);
+    glideRound = app.view.round?.seq;
+    render();
+  });
+  let glideRound = app.view?.round?.seq;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopGlide();
+    else if (app.view?.phase === 'guess') { drawMarkers(); lean(); }
+  });
+  calm.addEventListener('change', () => { stopGlide(); drawMarkers(); lean(); });
+  app.on('markers', receiveMarkers);
   app.on('status', renderConn);
   renderConn(app.status);
   if (app.view) render();

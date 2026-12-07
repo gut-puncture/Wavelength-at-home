@@ -1,6 +1,6 @@
 // The phone's (or big screen's) copy of what the laptop says, and the only way to act on it.
 // A look draws app.view and calls app.do(); it holds no game rules of its own.
-import { MOVE_SEND_MS } from '/shared/config.js';
+import { MOVE_SEND_MS, MOVE_CLOCK_MOD, MOVE_DIGITS, MOVE_SPEED_UNIT } from '/shared/config.js';
 import { needle } from '/shared/rules.js';
 import { connect } from './net.js';
 import { askIfSeat } from './claim.js';
@@ -30,7 +30,9 @@ export function createApp() {
     me: () => (app.view && app.view.you ? app.view.you.id : null),
   };
   let offset = 0, haveOffset = false, doN = 0;
-  let ownSeq = -1, ownValue = null, lastSent = 0, sendTimer = null;
+  let ownSeq = -1, ownValue = null, nextSend = 0, sendTimer = null;
+  let ownStamp = 0, ownSpeed = 0;
+  const touches = [];
   let held = null, heldTimer = null;
   const waiting = new Map();   // request number -> callback(why)
 
@@ -40,6 +42,11 @@ export function createApp() {
     const r = view.round;
     app.markers = new Map(r ? Object.entries(r.markers) : []);
     const me = app.me();
+    if (view.phase !== 'guess' || ownSeq !== r?.seq) {
+      touches.length = 0;
+      ownSpeed = 0;
+      clearTimeout(sendTimer); sendTimer = null;
+    }
     // My own marker is mine: once I have moved it this round, my copy wins over the laptop's echo.
     if (!r) { ownSeq = -1; ownValue = null; }
     else if (ownSeq !== r.seq) { ownSeq = r.seq; ownValue = me && me in r.markers ? r.markers[me] : null; }
@@ -73,13 +80,28 @@ export function createApp() {
     hello: () => { haveOffset = false; return { t: 'hello', role, s: secret }; },
     onStatus(s) { app.status = s; emit('status', s); },
     onMessage(text) {
-      if (text[0] === 'm') {          // "m3:512,5:120": seats 3 and 5 moved their markers
-        const me = app.me();
-        for (const part of text.slice(1).split(',')) {
-          const i = part.indexOf(':'), id = 'p' + part.slice(0, i);
-          if (id !== me) app.markers.set(id, +part.slice(i + 1));
+      if (text[0] === 'm') {
+        const me = app.me(), samples = [];
+        // Each base-32 seat uses its high bit for continuation. The five
+        // following digits are the sender's sample, unchanged by the relay.
+        for (let i = 1; i < text.length;) {
+          let seat = 0, digit;
+          do {
+            digit = MOVE_DIGITS.indexOf(text[i++]);
+            if (digit < 0) return;
+            seat = seat * 32 + (digit & 31);
+          } while (digit >= 32);
+          if (i + 5 > text.length) return;
+          let sample = 0;
+          for (let j = 0; j < 5; j++) sample = sample * 64 + MOVE_DIGITS.indexOf(text[i++]);
+          const id = 'p' + seat;
+          if (id === me) continue;
+          const value = sample >>> 20, stamp = (sample >>> 10) & 1023;
+          const speed = ((sample & 1023) - 512) * MOVE_SPEED_UNIT;
+          app.markers.set(id, value);
+          samples.push({ id, value, stamp, speed });
         }
-        emit('markers');
+        if (samples.length) emit('markers', samples);
         return;
       }
       const msg = JSON.parse(text);
@@ -120,22 +142,62 @@ export function createApp() {
   app.hush = () => { quietFrom = performance.now(); }; // new buttons appeared: hold taps off for a moment
 
   // Move my marker: drawn here at once, sent to the laptop at most every MOVE_SEND_MS.
-  app.moveMarker = (v) => {
+  // `at` is the moment the finger was there (the touch event's own time), so speed and the stamp are true to the finger.
+  app.moveMarker = (v, at) => {
     const r = app.view && app.view.round;
     if (!r) return;
     ownSeq = r.seq;
-    if (v === ownValue) return;
-    ownValue = v;
-    app.markers.set(app.me(), v);
-    emit('markers');
-    const wait = MOVE_SEND_MS - (performance.now() - lastSent);
-    if (wait <= 0) sendMove();
-    else if (!sendTimer) sendTimer = setTimeout(sendMove, wait);
+    const now = at > 0 ? at : performance.now();
+    // Two adjacent secants measure speed at their midpoints. Use their
+    // difference to advance the latest speed estimate to the current touch.
+    while (touches.length && now - touches[0].time > 85) touches.shift();
+    const latest = touches[touches.length - 1];
+    if (!latest || now - latest.time >= 8) {
+      if (touches.length === 4) touches.shift();
+      touches.push({ value: v, time: now });
+    }
+    const first = touches[0], mid = touches[Math.floor((touches.length - 1) / 2)];
+    const dt = now - mid.time;
+    let speed = dt >= 8 ? (v - mid.value) / dt : 0;
+    if (mid !== first && dt >= 8) {
+      const before = (mid.value - first.value) / (mid.time - first.time);
+      speed += (speed - before) * dt / (now - first.time);
+    }
+    const quantized = Math.max(-511, Math.min(511, Math.round(speed / MOVE_SPEED_UNIT)));
+    const moved = v !== ownValue, stopped = ownSpeed !== 0 && quantized === 0;
+    ownSpeed = quantized;
+    ownStamp = Math.round(now) % MOVE_CLOCK_MOD;
+    if (!moved && !stopped) return;
+    if (moved) {
+      ownValue = v;
+      app.markers.set(app.me(), v);
+      emit('markers');
+    }
+    queueMove();
   };
+  app.endMarker = () => {
+    touches.length = 0;
+    if (!ownSpeed || app.view?.phase !== 'guess') return;
+    ownSpeed = 0;
+    ownStamp = Math.round(performance.now()) % MOVE_CLOCK_MOD;
+    queueMove();
+  };
+  // At most 30 positions a second, each sent the moment its touch happens when its turn has come: a position
+  // that waits for a timer is already old when it leaves. `nextSend` is when the next one may go.
+  function queueMove() {
+    const wait = nextSend - performance.now();
+    if (wait <= 2) sendMove();
+    else if (!sendTimer) sendTimer = setTimeout(sendMove, wait);
+  }
   function sendMove() {
     clearTimeout(sendTimer); sendTimer = null;
-    lastSent = performance.now();
-    net.send('m' + ownValue);
+    if (ownValue === null) return;
+    const now = performance.now(), gap = Math.max(MOVE_SEND_MS, 1000 / 30);
+    nextSend = Math.max(nextSend + gap, now + gap - 2);
+    const sample = (ownValue << 20) + (ownStamp << 10) + ownSpeed + 512;
+    let packet = 'm!';
+    for (let shift = 24; shift >= 0; shift -= 6) packet += MOVE_DIGITS[(sample >>> shift) & 63];
+    net.send(packet);
   }
   return app;
 }

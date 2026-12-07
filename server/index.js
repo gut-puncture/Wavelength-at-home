@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import qrcode from 'qrcode-generator';
-import { GAME_NAME, DEFAULT_LOOK, MOVE_RELAY_MS } from '../shared/config.js';
+import { GAME_NAME, DEFAULT_LOOK, MOVE_SEND_MS, MOVE_DIGITS } from '../shared/config.js';
 import { loadCards } from './cards.js';
 import * as game from './game.js';
 
@@ -172,13 +172,14 @@ function refreshPresence(p) {
   return game.setOnline(room, p, on, Date.now());
 }
 
-// Marker positions are passed on in small batches, as short text: "m<seat>:<value>,<seat>:<value>"
+// Prefix each five-digit sample with its seat; up to 31 seats need just one digit.
 const movePending = new Map();
-let moveTimer = null;
+let moveTimer = null, nextFlush = 0;
 function flushMoves() {
-  moveTimer = null;
-  let msg = 'm';
-  for (const [seat, v] of movePending) msg += (msg.length > 1 ? ',' : '') + seat + ':' + v;
+  clearTimeout(moveTimer); moveTimer = null;
+  const now = performance.now(), gap = Math.max(MOVE_SEND_MS, 1000 / 30);
+  nextFlush = Math.max(nextFlush + gap, now + gap - 2);
+  const msg = 'm' + [...movePending.values()].join('');
   movePending.clear();
   for (const ws of sockets) if (ws.readyState === 1 && ws.role) ws.send(msg);
 }
@@ -186,11 +187,24 @@ function flushMoves() {
 function onMessage(ws, text) {
   if (text[0] === 'm') { // "m512": this phone's marker moved to 512
     const p = playerOf(ws);
-    const v = /^m\d{1,4}$/.test(text) ? Number(text.slice(1)) : NaN;
+    const stamped = /^m![A-Za-z0-9_-]{5}$/.test(text);
+    const v = stamped ? (MOVE_DIGITS.indexOf(text[2]) << 4) + (MOVE_DIGITS.indexOf(text[3]) >> 2)
+      : /^m\d{1,4}$/.test(text) ? Number(text.slice(1)) : NaN;
     const r = game.setMarker(room, p, v, Date.now());
     if (!r) return;
-    movePending.set(p.seat, v);
-    if (!moveTimer) moveTimer = setTimeout(flushMoves, MOVE_RELAY_MS);
+    let seat = p.seat, prefix = MOVE_DIGITS[seat % 32];
+    while ((seat = Math.floor(seat / 32)) > 0) prefix = MOVE_DIGITS[32 + seat % 32] + prefix;
+    let payload = text.slice(2);
+    if (!stamped) {
+      const sample = (v << 20) + ((Date.now() % 1024) << 10) + 512;
+      payload = '';
+      for (let shift = 24; shift >= 0; shift -= 6) payload += MOVE_DIGITS[(sample >>> shift) & 63];
+    }
+    movePending.set(p.seat, prefix + payload);
+    // Passed on at once when a batch is due, so a lone finger never waits; at most 30 batches a second.
+    const wait = nextFlush - performance.now();
+    if (wait <= 2) flushMoves();
+    else if (!moveTimer) moveTimer = setTimeout(flushMoves, wait);
     saveSoon(1000);
     if (r.view) changed();
     return;

@@ -25,5 +25,8 @@ export const REVEAL_MIN_MS = 2500;     // nobody can move on from a reveal soone
 export const MAX_PLAYERS = 12;
 export const NAME_MAX = 14;
 export const TEAM_NAME_MAX = 20;
-export const MOVE_SEND_MS = 33;        // a dragging phone sends at most one position per this many ms
-export const MOVE_RELAY_MS = 25;       // the laptop passes positions on in batches this far apart
+export const MOVE_SEND_MS = 33;        // a dragging phone sends, and the laptop passes on, at most one batch of positions per this many ms
+// Five URL-safe digits carry three 10-bit fields: position, sample clock and speed.
+export const MOVE_DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+export const MOVE_CLOCK_MOD = 1024;  // milliseconds before the sample clock wraps
+export const MOVE_SPEED_UNIT = 0.016; // dial units per millisecond

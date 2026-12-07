@@ -100,7 +100,7 @@ export function mount(root, app) {
     return { cx: b.left + b.width / 2, cy: b.top + b.width / 2, r: b.width / 2 - TRACK_INSET };
   };
   const canDrag = () => !!(app.view && app.view.phase === 'guess' && app.view.you && app.view.you.role === 'guesser');
-  attachDrag(el.dial, { geometry: app.geometry, enabled: canDrag, onValue: (v) => app.moveMarker(v) });
+  attachDrag(el.dial, { geometry: app.geometry, enabled: canDrag, onValue: (v, at) => app.moveMarker(v, at) });
 
   function drawMarkers() {
     if (!width || !app.view || !app.view.round) return;
